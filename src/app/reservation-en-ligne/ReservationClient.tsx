@@ -346,63 +346,6 @@ export default function ReservationClient() {
         </div>
       </section>
 
-      {/* Scannable Pricing Table for Users, Google & AI Engines */}
-      <section id="grille-tarifs" style={{ background: 'white', padding: '3.5rem 0', borderBottom: '1px solid #E2E8F0' }}>
-        <div className="container">
-          <div style={{ textAlign: 'center', maxWidth: '820px', margin: '0 auto 2rem' }}>
-            <h2 style={{ fontSize: '2rem', color: '#0F172A', fontWeight: '800', marginBottom: '0.75rem' }}>
-              Tarifs d&apos;Entretien Climatisation, PAC &amp; VMC 2026 (TTC)
-            </h2>
-            <p style={{ color: 'var(--text-gray)', fontSize: '1rem', margin: 0 }}>
-              Tous nos forfaits incluent le déplacement dans les Bouches-du-Rhône (rayon 50–70 km autour de Miramas), la main-d&apos;œuvre frigoriste et la remise de l&apos;attestation d&apos;entretien réglementaire.
-            </p>
-          </div>
-          <div style={{ overflowX: 'auto', maxWidth: '1000px', margin: '0 auto', borderRadius: '1rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', fontSize: '0.94rem' }}>
-              <thead>
-                <tr style={{ background: '#0F172A', color: 'white', textAlign: 'left' }}>
-                  <th style={{ padding: '0.9rem 1.1rem' }}>Prestation / Équipement</th>
-                  <th style={{ padding: '0.9rem 1.1rem' }}>Tarif TTC</th>
-                  <th style={{ padding: '0.9rem 1.1rem' }}>Durée</th>
-                  <th style={{ padding: '0.9rem 1.1rem' }}>Attestation / Inclus</th>
-                  <th style={{ padding: '0.9rem 1.1rem', textAlign: 'right' }}>Fiche</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  { id: 'preventive', label: 'Entretien Climatisation Mono-Split (Préventif)', price: '156 € TTC', dur: '45 min', inc: 'Filtres, désinfection biocide, pressions + Cerfa' },
-                  { id: 'curative', label: 'Entretien Curatif Vapeur 100°C (Anti-odeurs)', price: '192 € TTC', dur: '1 h', inc: 'Vapeur sèche ClimWasher+, turbine + Cerfa' },
-                  { id: 'double-split', label: 'Entretien Bi-Split (2 unités intérieures)', price: '270 € TTC', dur: '2 h', inc: '2 évaporateurs + groupe ext. + Cerfa' },
-                  { id: 'tri-split', label: 'Entretien Tri-Split (3 unités intérieures)', price: '380 € TTC', dur: '2 h', inc: '3 évaporateurs + groupe ext. + Cerfa' },
-                  { id: 'gainable', label: 'Entretien Climatisation Gainable & Airzone', price: '220 € TTC', dur: '45 min', inc: 'Plénum combles, nébulisation gaines + Cerfa' },
-                  { id: 'console', label: 'Entretien Climatisation Console basse', price: '165 € TTC', dur: '45 min', inc: 'Double flux, filtres bas, étanchéité + Cerfa' },
-                  { id: 'cassette', label: 'Entretien Cassette 4 voies (Bureaux / Commerces)', price: '180 € TTC', dur: '45 min', inc: 'Bac condensats, pompe de relevage + Cerfa' },
-                  { id: 'pac-air-eau', label: 'Entretien Pompe à Chaleur Air/Eau (Obligatoire)', price: '270 € TTC', dur: '45 min', inc: 'Échangeur, pression hydraulique, boues + Cerfa' },
-                  { id: 'thermodynamique', label: 'Entretien Ballon Thermodynamique', price: '174 € TTC', dur: '45 min', inc: 'PAC intégrée, contrôle anode, sécurité ECS' },
-                  { id: 'entretien-vmc', label: 'Entretien Annuel VMC (Simple / Double flux)', price: '230 € TTC', dur: '2h à 3h', inc: 'Démontage caisson, turbine, bouches, gaines' },
-                  { id: 'reprogrammation-thermostat', label: 'Re-programmation Thermostat Airzone / Gainable', price: '200 € TTC', dur: '1h à 1h30', inc: 'Mise à jour firmware, signal & pression statique' },
-                  { id: 'vrv', label: 'Entretien Système VRV / DRV (Tertiaire / ERP)', price: 'Sur devis (-20 %)', dur: 'Sur mesure', inc: 'Configurateur multi-unités avec remise -20 %' },
-                  { id: 'diagnostic', label: 'Diagnostic & Rapport de Panne Assurance', price: '100 € TTC', dur: '45 min', inc: 'Codes défauts, test fuite, rapport certifié' },
-                  { id: 'devis', label: 'Étude Thermique & Devis d’Installation', price: 'Gratuit (0 €)', dur: '45 min', inc: 'Déplacement offert jusqu’à 100 km autour de Miramas' },
-                ].map((row, i) => (
-                  <tr key={row.id} style={{ borderBottom: '1px solid #E2E8F0', background: i % 2 === 0 ? 'white' : '#F8FAFC' }}>
-                    <td style={{ padding: '0.8rem 1.1rem', fontWeight: '600', color: '#0F172A' }}>{row.label}</td>
-                    <td style={{ padding: '0.8rem 1.1rem', fontWeight: '800', color: '#0077B6', whiteSpace: 'nowrap' }}>{row.price}</td>
-                    <td style={{ padding: '0.8rem 1.1rem', color: '#475569', whiteSpace: 'nowrap' }}>{row.dur}</td>
-                    <td style={{ padding: '0.8rem 1.1rem', color: '#475569' }}>{row.inc}</td>
-                    <td style={{ padding: '0.8rem 1.1rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <Link href={`/reservation-en-ligne/${row.id}`} style={{ color: '#0077B6', fontWeight: '700', textDecoration: 'underline' }}>
-                        Détails →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
       {/* Detailed Prestations Section */}
       <section id="catalogue" style={{ background: '#F8FAFC', padding: '5rem 0', borderBottom: '1px solid #E2E8F0' }}>
         <div className="container">
@@ -892,6 +835,63 @@ export default function ReservationClient() {
                 <p style={{ color: '#475569', fontSize: '0.95rem', lineHeight: '1.65', margin: 0 }}>{item.a}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Scannable Pricing Table for Users, Google & AI Engines */}
+      <section id="grille-tarifs" style={{ background: 'white', padding: '3.5rem 0', borderTop: '1px solid #E2E8F0' }}>
+        <div className="container">
+          <div style={{ textAlign: 'center', maxWidth: '820px', margin: '0 auto 2rem' }}>
+            <h2 style={{ fontSize: '2rem', color: '#0F172A', fontWeight: '800', marginBottom: '0.75rem' }}>
+              Tarifs d&apos;Entretien Climatisation, PAC &amp; VMC 2026 (TTC)
+            </h2>
+            <p style={{ color: 'var(--text-gray)', fontSize: '1rem', margin: 0 }}>
+              Tous nos forfaits incluent le déplacement dans les Bouches-du-Rhône (rayon 50–70 km autour de Miramas), la main-d&apos;œuvre frigoriste et la remise de l&apos;attestation d&apos;entretien réglementaire.
+            </p>
+          </div>
+          <div style={{ overflowX: 'auto', maxWidth: '1000px', margin: '0 auto', borderRadius: '1rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(15,23,42,0.04)' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', fontSize: '0.94rem' }}>
+              <thead>
+                <tr style={{ background: '#0F172A', color: 'white', textAlign: 'left' }}>
+                  <th style={{ padding: '0.9rem 1.1rem' }}>Prestation / Équipement</th>
+                  <th style={{ padding: '0.9rem 1.1rem' }}>Tarif TTC</th>
+                  <th style={{ padding: '0.9rem 1.1rem' }}>Durée</th>
+                  <th style={{ padding: '0.9rem 1.1rem' }}>Attestation / Inclus</th>
+                  <th style={{ padding: '0.9rem 1.1rem', textAlign: 'right' }}>Fiche</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { id: 'preventive', label: 'Entretien Climatisation Mono-Split (Préventif)', price: '156 € TTC', dur: '45 min', inc: 'Filtres, désinfection biocide, pressions + Cerfa' },
+                  { id: 'curative', label: 'Entretien Curatif Vapeur 100°C (Anti-odeurs)', price: '192 € TTC', dur: '1 h', inc: 'Vapeur sèche ClimWasher+, turbine + Cerfa' },
+                  { id: 'double-split', label: 'Entretien Bi-Split (2 unités intérieures)', price: '270 € TTC', dur: '2 h', inc: '2 évaporateurs + groupe ext. + Cerfa' },
+                  { id: 'tri-split', label: 'Entretien Tri-Split (3 unités intérieures)', price: '380 € TTC', dur: '2 h', inc: '3 évaporateurs + groupe ext. + Cerfa' },
+                  { id: 'gainable', label: 'Entretien Climatisation Gainable & Airzone', price: '220 € TTC', dur: '45 min', inc: 'Plénum combles, nébulisation gaines + Cerfa' },
+                  { id: 'console', label: 'Entretien Climatisation Console basse', price: '165 € TTC', dur: '45 min', inc: 'Double flux, filtres bas, étanchéité + Cerfa' },
+                  { id: 'cassette', label: 'Entretien Cassette 4 voies (Bureaux / Commerces)', price: '180 € TTC', dur: '45 min', inc: 'Bac condensats, pompe de relevage + Cerfa' },
+                  { id: 'pac-air-eau', label: 'Entretien Pompe à Chaleur Air/Eau (Obligatoire)', price: '270 € TTC', dur: '45 min', inc: 'Échangeur, pression hydraulique, boues + Cerfa' },
+                  { id: 'thermodynamique', label: 'Entretien Ballon Thermodynamique', price: '174 € TTC', dur: '45 min', inc: 'PAC intégrée, contrôle anode, sécurité ECS' },
+                  { id: 'entretien-vmc', label: 'Entretien Annuel VMC (Simple / Double flux)', price: '230 € TTC', dur: '2h à 3h', inc: 'Démontage caisson, turbine, bouches, gaines' },
+                  { id: 'reprogrammation-thermostat', label: 'Re-programmation Thermostat Airzone / Gainable', price: '200 € TTC', dur: '1h à 1h30', inc: 'Mise à jour firmware, signal & pression statique' },
+                  { id: 'vrv', label: 'Entretien Système VRV / DRV (Tertiaire / ERP)', price: 'Sur devis (-20 %)', dur: 'Sur mesure', inc: 'Configurateur multi-unités avec remise -20 %' },
+                  { id: 'diagnostic', label: 'Diagnostic & Rapport de Panne Assurance', price: '100 € TTC', dur: '45 min', inc: 'Codes défauts, test fuite, rapport certifié' },
+                  { id: 'devis', label: 'Étude Thermique & Devis d’Installation', price: 'Gratuit (0 €)', dur: '45 min', inc: 'Déplacement offert jusqu’à 100 km autour de Miramas' },
+                ].map((row, i) => (
+                  <tr key={row.id} style={{ borderBottom: '1px solid #E2E8F0', background: i % 2 === 0 ? 'white' : '#F8FAFC' }}>
+                    <td style={{ padding: '0.8rem 1.1rem', fontWeight: '600', color: '#0F172A' }}>{row.label}</td>
+                    <td style={{ padding: '0.8rem 1.1rem', fontWeight: '800', color: '#0077B6', whiteSpace: 'nowrap' }}>{row.price}</td>
+                    <td style={{ padding: '0.8rem 1.1rem', color: '#475569', whiteSpace: 'nowrap' }}>{row.dur}</td>
+                    <td style={{ padding: '0.8rem 1.1rem', color: '#475569' }}>{row.inc}</td>
+                    <td style={{ padding: '0.8rem 1.1rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <Link href={`/reservation-en-ligne/${row.id}`} style={{ color: '#0077B6', fontWeight: '700', textDecoration: 'underline' }}>
+                        Détails →
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
