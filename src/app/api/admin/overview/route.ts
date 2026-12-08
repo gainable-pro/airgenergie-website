@@ -130,13 +130,24 @@ export async function GET(request: NextRequest) {
     const clicks = adsRows.reduce((a, r) => a + Number(r.clicks || 0), 0);
     const cpcEur = clicks > 0 ? round2(adSpendEur / clicks) : 0;
     const ctrPct = impressions > 0 ? round2((clicks / impressions) * 100) : 0;
-    const costPerPaidBookingEur = paidBookingsCount > 0 && adSpendEur > 0 ? round2(adSpendEur / paidBookingsCount) : 0;
 
-    // Taux de conversion : si clics Ads > 0 sur filtre google_ads, ratio payées/clics ; sinon taux de finalisation des sessions Checkout observé
-    const conversionBase = clicks > 0 ? clicks : totalBookingsCount;
-    const conversionRatePct = conversionBase > 0 ? round2((paidBookingsCount / conversionBase) * 100) : 0;
+    // CPA & ROAS Google Ads calculés STRICTEMENT sur les réservations payées issues de google_ads (jamais sur le CA organique !)
+    const adsPaidBookings = paidBookings.filter((b) => b.acquisition_channel === 'google_ads');
+    const adsPaidCount = adsPaidBookings.length;
+    const adsRevenueTTC = round2(
+      adsPaidBookings.reduce(
+        (acc, b) => acc + Math.max(0, Number(b.amount_paid_ttc || 0) - Number(b.amount_refunded_ttc || 0)),
+        0
+      )
+    );
+    const costPerPaidBookingEur = adsPaidCount > 0 && adSpendEur > 0 ? round2(adSpendEur / adsPaidCount) : 0;
+
     const checkoutCompletionPct = totalBookingsCount > 0 ? round2((paidBookingsCount / totalBookingsCount) * 100) : 0;
-    const roas = adSpendEur > 0 ? round2(revenueTTC / adSpendEur) : null;
+    const conversionRatePct =
+      filterChannel === 'google_ads' && clicks > 0
+        ? round2((adsPaidCount / clicks) * 100)
+        : checkoutCompletionPct;
+    const roas = adSpendEur > 0 ? round2(adsRevenueTTC / adSpendEur) : null;
 
     // Rentabilité réelle intervention par intervention (aucun tarif fixe : utilise le montant réellement payé)
     let totalInterventionHours = 0;
