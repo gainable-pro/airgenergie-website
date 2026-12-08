@@ -373,7 +373,7 @@ export async function POST(request: NextRequest) {
     `;
 
     const res = await fetch(
-      `https://googleads.googleapis.com/v18/customers/${adsAuth.customerId}/googleAds:searchStream`,
+      `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:searchStream`,
       {
         method: 'POST',
         headers: {
@@ -567,15 +567,18 @@ export async function POST(request: NextRequest) {
                 status: 'PAUSED', // VERROU SERVEUR ABSOLU : TOUJOURS EN PAUSE
                 advertisingChannelType: 'SEARCH',
                 campaignBudget: budgetTempRes,
+                containsEuPoliticalAdvertising: 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING',
                 networkSettings: {
                   targetGoogleSearch: true,
                   targetSearchNetwork: false,
                   targetContentNetwork: false,
+                  targetPartnerSearchNetwork: false,
                 },
                 geoTargetTypeSetting: {
                   positiveGeoTargetType: 'PRESENCE',
+                  negativeGeoTargetType: 'PRESENCE',
                 },
-                manualCpc: { enhancedCpcEnabled: false },
+                manualCpc: {},
               },
             },
           },
@@ -630,10 +633,50 @@ export async function POST(request: NextRequest) {
               },
             },
           })),
+          // Ciblage géographique : rayon autour de Miramas (13140) en présence stricte
+          {
+            campaignCriterionOperation: {
+              create: {
+                campaign: campaignTempRes,
+                proximity: {
+                  geoPoint: {
+                    latitudeInMicroDegrees: 43582500,
+                    longitudeInMicroDegrees: 5001100,
+                  },
+                  radius: Math.min(80, Math.max(10, Number(proposal.geo_radius_km || 50))),
+                  radiusUnits: 'KILOMETERS',
+                },
+              },
+            },
+          },
+          // Langue : Français
+          {
+            campaignCriterionOperation: {
+              create: {
+                campaign: campaignTempRes,
+                language: { languageConstant: 'languageConstants/1002' },
+              },
+            },
+          },
+          // Horaires : lundi-samedi 07h30 - 20h30
+          ...['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'].map((day) => ({
+            campaignCriterionOperation: {
+              create: {
+                campaign: campaignTempRes,
+                adSchedule: {
+                  dayOfWeek: day,
+                  startHour: 7,
+                  startMinute: 'THIRTY',
+                  endHour: 20,
+                  endMinute: 'THIRTY',
+                },
+              },
+            },
+          })),
         ];
 
         const batchRes = await fetch(
-          `https://googleads.googleapis.com/v18/customers/${adsAuth.customerId}/googleAds:mutate`,
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:mutate`,
           {
             method: 'POST',
             headers,

@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
       ];
 
       const kpRes = await fetch(
-        `https://googleads.googleapis.com/v18/customers/${customerId}:generateKeywordHistoricalMetrics`,
+        `https://googleads.googleapis.com/v26/customers/${customerId}:generateKeywordHistoricalMetrics`,
         {
           method: 'POST',
           headers: {
