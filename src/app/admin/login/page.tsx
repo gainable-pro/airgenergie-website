@@ -42,6 +42,7 @@ function LoginForm() {
   return (
     <div
       style={{
+        width: '100%',
         minHeight: '100vh',
         background: 'linear-gradient(135deg, #0F172A 0%, #0C2D48 55%, #006BA6 100%)',
         display: 'flex',
@@ -137,7 +138,7 @@ function LoginForm() {
                 type="email"
                 required
                 autoComplete="email"
-                placeholder="gmaroann@gmail.com"
+                placeholder="identifiant@domaine.fr"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 style={{

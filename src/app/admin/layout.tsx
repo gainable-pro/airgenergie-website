@@ -69,7 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [adminEmail, setAdminEmail] = useState<string>('gmaroann@gmail.com');
+  const [adminEmail, setAdminEmail] = useState<string>('Administrateur');
 
   const isLoginPage = pathname === '/admin/login';
 
