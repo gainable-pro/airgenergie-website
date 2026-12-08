@@ -22,7 +22,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const origin = new URL(request.url).origin;
+  const reqOrigin = new URL(request.url).origin;
+  const origin = reqOrigin.includes('localhost') ? reqOrigin : 'https://www.airgenergie.fr';
   const redirectUri = `${origin}/api/admin/oauth/google/callback`;
   const stateNonce = crypto.randomBytes(16).toString('hex');
   const state = `${provider}:${stateNonce}`;
