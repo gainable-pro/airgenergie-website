@@ -25,14 +25,16 @@ const MAINTENANCE_SERVICES = [
 
 // Unit type prices for multi-unit and VRV composer
 const UNIT_PRICES = {
-  split: { label: 'Split mural', price: 156, duration: 45 },
-  gainable: { label: 'Gainable / Plénum', price: 220, duration: 45 },
-  cassette: { label: 'Cassette 4 voies', price: 180, duration: 45 },
-  console: { label: 'Console basse', price: 165, duration: 45 },
+  split: { label: 'Climatisation murale préventive', price: 156, duration: 45, note: 'Tarif dégressif dès 2 unités' },
+  curativeSplit: { label: 'Climatisation murale curative', price: 192, duration: 60, note: 'Nettoyage en profondeur • Non dégressif' },
+  gainable: { label: 'Gainable / Plénum', price: 220, duration: 45, note: '' },
+  cassette: { label: 'Cassette 4 voies', price: 180, duration: 45, note: '' },
+  console: { label: 'Console basse', price: 165, duration: 45, note: '' },
 };
 
 type UnitCounts = {
   split: number;
+  curativeSplit: number;
   gainable: number;
   cassette: number;
   console: number;
@@ -43,22 +45,22 @@ const MULTI_UNIT_SERVICES = ['preventive', 'curative', 'gainable', 'console', 'c
 
 // Curative multiplier: more expensive cleaning
 const CURATIVE_UNIT_PRICES = {
-  split: { label: 'Split mural', price: 192, duration: 60 },
-  gainable: { label: 'Gainable / Plénum', price: 260, duration: 60 },
-  cassette: { label: 'Cassette 4 voies', price: 220, duration: 60 },
-  console: { label: 'Console basse', price: 192, duration: 60 },
+  split: { label: 'Climatisation murale curative', price: 192, duration: 60, note: 'Nettoyage en profondeur • Non dégressif' },
+  gainable: { label: 'Gainable / Plénum', price: 260, duration: 60, note: '' },
+  cassette: { label: 'Cassette 4 voies', price: 220, duration: 60, note: '' },
+  console: { label: 'Console basse', price: 192, duration: 60, note: '' },
 };
 
 // Map each standard service to its "default" unit type pre-selected
 const SERVICE_DEFAULT_UNITS: Record<string, Partial<UnitCounts>> = {
-  preventive: { split: 1, gainable: 0, cassette: 0, console: 0 },
-  curative: { split: 1, gainable: 0, cassette: 0, console: 0 },
-  gainable: { split: 0, gainable: 1, cassette: 0, console: 0 },
-  console: { split: 0, gainable: 0, cassette: 0, console: 1 },
-  cassette: { split: 0, gainable: 0, cassette: 1, console: 0 },
-  'double-split': { split: 2, gainable: 0, cassette: 0, console: 0 },
-  'tri-split': { split: 3, gainable: 0, cassette: 0, console: 0 },
-  vrv: { split: 1, gainable: 0, cassette: 0, console: 0 },
+  preventive: { split: 1, curativeSplit: 0, gainable: 0, cassette: 0, console: 0 },
+  curative: { split: 1, curativeSplit: 0, gainable: 0, cassette: 0, console: 0 },
+  gainable: { split: 0, curativeSplit: 0, gainable: 1, cassette: 0, console: 0 },
+  console: { split: 0, curativeSplit: 0, gainable: 0, cassette: 0, console: 1 },
+  cassette: { split: 0, curativeSplit: 0, gainable: 0, cassette: 1, console: 0 },
+  'double-split': { split: 2, curativeSplit: 0, gainable: 0, cassette: 0, console: 0 },
+  'tri-split': { split: 3, curativeSplit: 0, gainable: 0, cassette: 0, console: 0 },
+  vrv: { split: 1, curativeSplit: 0, gainable: 0, cassette: 0, console: 0 },
 };
 
 const calculateUnitTotal = (units: UnitCounts, isCurative: boolean, isVrv: boolean): number => {
@@ -80,8 +82,12 @@ const calculateUnitTotal = (units: UnitCounts, isCurative: boolean, isVrv: boole
     }
   }
 
+  // Climatisation murale curative (192 € / unité, non dégressif car nettoyage en profondeur plus long)
+  const curativeSplitPrice = isCurative ? 0 : (units.curativeSplit || 0) * UNIT_PRICES.curativeSplit.price;
+
   const raw =
     splitsPrice +
+    curativeSplitPrice +
     units.gainable * prices.gainable.price +
     units.cassette * prices.cassette.price +
     units.console * prices.console.price;
@@ -90,8 +96,10 @@ const calculateUnitTotal = (units: UnitCounts, isCurative: boolean, isVrv: boole
 
 const calculateUnitDuration = (units: UnitCounts, isCurative: boolean): number => {
   const prices = isCurative ? CURATIVE_UNIT_PRICES : UNIT_PRICES;
+  const curativeSplitMins = isCurative ? 0 : (units.curativeSplit || 0) * UNIT_PRICES.curativeSplit.duration;
   return (
     units.split * prices.split.duration +
+    curativeSplitMins +
     units.gainable * prices.gainable.duration +
     units.cassette * prices.cassette.duration +
     units.console * prices.console.duration
@@ -116,7 +124,7 @@ const TIME_SLOTS = ['08:00 - 10:00', '10:00 - 12:00', '14:00 - 16:00', '16:00 - 
 export default function BookingWizard({ initialServiceId }: { initialServiceId?: string } = {}) {
   const [step, setStep] = useState(1);
   const [selectedService, setSelectedService] = useState<typeof MAINTENANCE_SERVICES[0] | null>(null);
-  const [unitCounts, setUnitCounts] = useState<UnitCounts>({ split: 1, gainable: 0, cassette: 0, console: 0 });
+  const [unitCounts, setUnitCounts] = useState<UnitCounts>({ split: 1, curativeSplit: 0, gainable: 0, cassette: 0, console: 0 });
   const [termsAccepted, setTermsAccepted] = useState(false);
 
   const isComposer = selectedService ? MULTI_UNIT_SERVICES.includes(selectedService.id) : false;
@@ -124,7 +132,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
   const isVrv = selectedService?.id === 'vrv';
   const isWideRadius = selectedService?.id === 'devis' || selectedService?.id === 'diagnostic';
   const bookingCities = isWideRadius ? BOOKING_CITIES_100KM : BOOKING_CITIES_50KM;
-  const totalUnits = unitCounts.split + unitCounts.gainable + unitCounts.cassette + unitCounts.console;
+  const totalUnits = unitCounts.split + (unitCounts.curativeSplit || 0) + unitCounts.gainable + unitCounts.cassette + unitCounts.console;
 
   const composerTotal = isComposer ? calculateUnitTotal(unitCounts, isCurative, isVrv) : 0;
   const composerDuration = isComposer ? calculateUnitDuration(unitCounts, isCurative) : 0;
@@ -138,8 +146,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
         setSelectedService(service);
         setStep(1);
         setTermsAccepted(false);
-        const defaults = SERVICE_DEFAULT_UNITS[service.id] ?? { split: 1, gainable: 0, cassette: 0, console: 0 };
-        setUnitCounts({ split: 0, gainable: 0, cassette: 0, console: 0, ...defaults });
+        const defaults = SERVICE_DEFAULT_UNITS[service.id] ?? { split: 1, curativeSplit: 0, gainable: 0, cassette: 0, console: 0 };
+        setUnitCounts({ split: 0, curativeSplit: 0, gainable: 0, cassette: 0, console: 0, ...defaults });
         trackFunnelStep({ stepNumber: 3, stepName: 'begin_booking', serviceId: service.id, valueEur: service.price });
       }
     }
@@ -250,7 +258,8 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
 
   const buildCompositionSummary = () => {
     const parts: string[] = [];
-    if (unitCounts.split > 0) parts.push(`${unitCounts.split} split mural${unitCounts.split > 1 ? 's' : ''}`);
+    if (unitCounts.split > 0) parts.push(`${unitCounts.split} clim murale préventive${unitCounts.split > 1 ? 's' : ''}`);
+    if ((unitCounts.curativeSplit || 0) > 0) parts.push(`${unitCounts.curativeSplit} clim murale curative${unitCounts.curativeSplit > 1 ? 's' : ''}`);
     if (unitCounts.gainable > 0) parts.push(`${unitCounts.gainable} gainable${unitCounts.gainable > 1 ? 's' : ''}`);
     if (unitCounts.cassette > 0) parts.push(`${unitCounts.cassette} cassette${unitCounts.cassette > 1 ? 's' : ''}`);
     if (unitCounts.console > 0) parts.push(`${unitCounts.console} console${unitCounts.console > 1 ? 's' : ''}`);
@@ -435,6 +444,11 @@ Notes client : ${formData.notes || 'Aucune'}`;
                           {unitInfo.price} € / unité
                           {isVrv && <span style={{ color: '#48BB78' }}> → {Math.round(unitInfo.price * 0.8)} €</span>}
                         </div>
+                        {unitInfo.note && (
+                          <div style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '0.15rem' }}>
+                            {unitInfo.note}
+                          </div>
+                        )}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CBD5E0', borderRadius: '0.5rem', background: 'white', flexShrink: 0 }}>
                         <button type="button" onClick={() => updateUnit(unitKey, -1)} style={{ padding: '0.3rem 0.65rem', border: 'none', background: 'transparent', cursor: count > 0 ? 'pointer' : 'not-allowed', fontWeight: 'bold', fontSize: '1rem', color: count > 0 ? '#0F172A' : '#CBD5E0' }}>−</button>
@@ -445,6 +459,22 @@ Notes client : ${formData.notes || 'Aucune'}`;
                   );
                 })}
               </div>
+              {!isCurative && (
+                <div
+                  style={{
+                    marginTop: '0.85rem',
+                    background: '#F0F9FF',
+                    border: '1px solid #BAE6FD',
+                    borderRadius: '0.65rem',
+                    padding: '0.65rem 0.9rem',
+                    fontSize: '0.8rem',
+                    color: '#0C4A6E',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  💡 <strong>Recommandation :</strong> choisissez <strong>Climatisation murale curative (192 € / unité, non dégressif)</strong> pour un <strong>nettoyage en profondeur</strong> plus long si votre dernier entretien a <strong>dépassé les 2 ans</strong>.
+                </div>
+              )}
               {totalUnits === 0 && (
                 <p style={{ fontSize: '0.85rem', color: '#E53E3E', fontWeight: '600', marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                   ⚠️ Veuillez sélectionner au moins une unité pour continuer.
@@ -478,7 +508,7 @@ Notes client : ${formData.notes || 'Aucune'}`;
           </div>
           <a
             href="tel:+33413414901"
-            onClick={() => trackFunnelStep('click_phone', selectedService.id)}
+            onClick={() => trackFunnelStep({ stepNumber: 3, stepName: 'click_phone', serviceId: selectedService.id, valueEur: finalTotal })}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

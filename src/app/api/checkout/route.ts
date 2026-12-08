@@ -26,7 +26,7 @@ const SERVICE_DURATIONS: Record<string, number> = {
 
 function buildStripeLineItems(
   serviceId: string,
-  unitCounts: { split: number; gainable: number; cassette: number; console: number } | undefined,
+  unitCounts: { split: number; curativeSplit?: number; gainable: number; cassette: number; console: number } | undefined,
   date: string,
   timeSlot: string
 ): Stripe.Checkout.SessionCreateParams.LineItem[] {
@@ -97,6 +97,14 @@ function buildStripeLineItems(
       }
     } else {
       // Preventive & Packages (double-split, tri-split, etc.)
+      if ((unitCounts.curativeSplit || 0) > 0) {
+        lineItems.push(formatItem(
+          "Climatisation murale curative — Nettoyage en profondeur (192 € / unité, non dégressif)",
+          192,
+          unitCounts.curativeSplit || 0,
+          "Nettoyage en profondeur haute intensité sous bâche étanche, dégraissage complet de la turbine, traitement bactéricide et fongicide anti-odeurs, contrôle des pressions et nettoyage groupe extérieur."
+        ));
+      }
       if (unitCounts.split > 0) {
         const splitCount = unitCounts.split;
         if (splitCount === 1) {

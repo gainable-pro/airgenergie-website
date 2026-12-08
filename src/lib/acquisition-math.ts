@@ -154,6 +154,7 @@ export function estimateDistanceFromMiramasKm(city?: string | null): number {
 
 export interface UnitCountsInput {
   split: number;
+  curativeSplit?: number;
   gainable: number;
   cassette: number;
   console: number;
@@ -184,6 +185,7 @@ export function computeServerBookingPrice(params: {
 
   if (MULTI_UNIT_SERVICES.has(serviceId) && unitCounts) {
     const splitQty = Math.max(0, Math.floor(unitCounts.split || 0));
+    const curativeSplitQty = Math.max(0, Math.floor(unitCounts.curativeSplit || 0));
     const gainableQty = Math.max(0, Math.floor(unitCounts.gainable || 0));
     const cassetteQty = Math.max(0, Math.floor(unitCounts.cassette || 0));
     const consoleQty = Math.max(0, Math.floor(unitCounts.console || 0));
@@ -199,6 +201,9 @@ export function computeServerBookingPrice(params: {
       splitsPrice = STRIPE_CATALOG['preventive-split'].price;
     }
 
+    // Climatisation murale curative : 192 € / unité, PAS de tarif dégressif (nettoyage en profondeur plus long)
+    const curativeSplitsPrice = curativeSplitQty * STRIPE_CATALOG['curative-split'].price;
+
     const gainableUnitPrice = isCurative
       ? STRIPE_CATALOG['curative-gainable'].price
       : STRIPE_CATALOG['preventive-gainable'].price;
@@ -211,13 +216,14 @@ export function computeServerBookingPrice(params: {
 
     const rawTotal =
       splitsPrice +
+      curativeSplitsPrice +
       gainableQty * gainableUnitPrice +
       cassetteQty * cassetteUnitPrice +
       consoleQty * consoleUnitPrice;
 
     const unitDuration = isCurative ? 60 : 45;
-    let durationMins = (splitQty + gainableQty + cassetteQty + consoleQty) * unitDuration;
-    if (!isCurative && (splitQty === 2 || splitQty === 3) && gainableQty === 0 && cassetteQty === 0 && consoleQty === 0) {
+    let durationMins = (splitQty + gainableQty + cassetteQty + consoleQty) * unitDuration + curativeSplitQty * 60;
+    if (!isCurative && curativeSplitQty === 0 && (splitQty === 2 || splitQty === 3) && gainableQty === 0 && cassetteQty === 0 && consoleQty === 0) {
       durationMins = 120;
     }
 
