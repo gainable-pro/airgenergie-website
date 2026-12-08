@@ -90,6 +90,7 @@ function buildCampaignProposalConfig(params: {
       `entretien climatisation ${mainCity.toLowerCase()}`,
       'entretien climatisation bi split',
       'entretien climatisation tri split',
+      'entretien climatisation gainable',
       'attestation entretien climatisation cerfa',
     ],
     curative: [
@@ -150,8 +151,8 @@ function buildCampaignProposalConfig(params: {
 
   const headlines = [
     trimMax(shortLabel, 30),
-    trimMax(`Forfait Réel ${priceTTC} € TTC`, 30),
-    trimMax('Réservation Directe en Ligne', 30),
+    trimMax(serviceId === 'preventive' ? `Dès ${priceTTC} € TTC (Dégressif)` : `Forfait Réel ${priceTTC} € TTC`, 30),
+    trimMax(serviceId === 'preventive' ? 'Split, Multi-Split & Gainable' : 'Réservation Directe en Ligne', 30),
     trimMax('Créneau En Direct Sous 48h', 30),
     trimMax('Artisan RGE QualiPAC (13)', 30),
     trimMax('Attestation Cerfa Incluse', 30),
