@@ -197,7 +197,7 @@ function buildCampaignProposalConfig(params: {
     negativeKeywords: DEFAULT_NEGATIVE_KEYWORDS,
     adSchedule: {
       days: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'],
-      hours: '07:30 - 20:30 (Europe/Paris)',
+      hours: '08:30 - 18:00 (Europe/Paris)',
       locationOption: 'PRESENCE_ONLY',
       networks: 'Google Search uniquement (Display & Partenaires désactivés)',
     },
@@ -660,17 +660,17 @@ export async function POST(request: NextRequest) {
               },
             },
           },
-          // Horaires : lundi-samedi 07h30 - 20h30
+          // Horaires : lundi-samedi 08h30 - 18h00
           ...['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'].map((day) => ({
             campaignCriterionOperation: {
               create: {
                 campaign: campaignTempRes,
                 adSchedule: {
                   dayOfWeek: day,
-                  startHour: 7,
+                  startHour: 8,
                   startMinute: 'THIRTY',
-                  endHour: 20,
-                  endMinute: 'THIRTY',
+                  endHour: 18,
+                  endMinute: 'ZERO',
                 },
               },
             },
