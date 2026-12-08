@@ -4,6 +4,12 @@ import { VRV_COUPON_ID } from '@/lib/stripe-catalog';
 import { createCalendarEvent } from '@/lib/calendar';
 import { supabase } from '@/lib/supabaseClient';
 import { sendBookingNotificationEmail } from '@/lib/email';
+import {
+  classifyAcquisitionChannel,
+  computeServerBookingPrice,
+  estimateDistanceFromMiramasKm,
+} from '@/lib/acquisition-math';
+import { serverIngest } from '@/lib/admin-auth';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_dummy', {
   apiVersion: '2024-06-20',
@@ -214,15 +220,40 @@ export async function POST(request: NextRequest) {
       client,       // { nom, telephone, email, ville, notes }
       isVrv,
       unitCounts,   // { split, gainable, cassette, console }
+      attribution,  // { utmSource, utmMedium, utmCampaign, utmTerm, utmContent, gclid, gbraid, wbraid, landingPage, referrer }
+      consentAds,
     } = body;
 
     if (!serviceId || typeof totalAmount !== 'number' || !date || !timeSlot || !client?.nom || !client?.telephone) {
       return NextResponse.json({ error: 'Paramètres manquants' }, { status: 400 });
     }
 
+    // Calcul serveur faisant foi sur STRIPE_CATALOG (sécurité anti-altération du tarif)
+    const serverPricing = computeServerBookingPrice({
+      serviceId,
+      unitCounts: unitCounts || undefined,
+      isVrv: Boolean(isVrv),
+    });
+    const verifiedTotalAmount = serverPricing.totalAmountTTC;
+    const verifiedDurationMins = durationMins || serverPricing.durationMins;
+
+    // Vérification anti-double réservation (verrou temporaire 15 min pendant paiement)
+    const slotHoldCheck = await serverIngest('check_and_hold_slot', {
+      hold_date: date,
+      time_slot: timeSlot,
+      duration_mins: verifiedDurationMins,
+      stripe_session_id: `pending_${date}_${timeSlot}_${Date.now()}`,
+    });
+    if (slotHoldCheck && slotHoldCheck.ok === false) {
+      return NextResponse.json(
+        { error: 'Ce créneau vient d’être sélectionné par un autre client. Veuillez choisir un autre créneau.' },
+        { status: 409 }
+      );
+    }
+
     // Pour les devis gratuits, on insère dans Google Calendar + Supabase sans passer par Stripe
-    if (totalAmount === 0) {
-      const realDuration = durationMins ?? SERVICE_DURATIONS[serviceId] ?? 45;
+    if (verifiedTotalAmount === 0) {
+      const realDuration = verifiedDurationMins ?? SERVICE_DURATIONS[serviceId] ?? 45;
       const fullAddress = [
         client.adresse,
         [client.codePostal, client.ville].filter(Boolean).join(' ')
@@ -289,7 +320,19 @@ export async function POST(request: NextRequest) {
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://www.airgenergie.fr';
-    const realDuration = durationMins ?? SERVICE_DURATIONS[serviceId] ?? 45;
+    const realDuration = verifiedDurationMins ?? SERVICE_DURATIONS[serviceId] ?? 45;
+    const attrObj = attribution && typeof attribution === 'object' ? attribution : {};
+    const channel = classifyAcquisitionChannel({
+      gclid: attrObj.gclid,
+      gbraid: attrObj.gbraid,
+      wbraid: attrObj.wbraid,
+      utmSource: attrObj.utmSource,
+      utmMedium: attrObj.utmMedium,
+      utmCampaign: attrObj.utmCampaign,
+      referrer: attrObj.referrer,
+      landingPage: attrObj.landingPage,
+    });
+    const distKm = estimateDistanceFromMiramasKm(client.ville);
 
     // Détermination des line_items Stripe
     const lineItems = buildStripeLineItems(serviceId, unitCounts, date, timeSlot);
@@ -300,9 +343,9 @@ export async function POST(request: NextRequest) {
       discounts.push({ coupon: VRV_COUPON_ID });
     }
 
-    // Si pour une raison quelconque aucun line item n'a été créé (ex: fallback), on génère un prix dynamique
+    // Si pour une raison quelconque aucun line item n'a été créé (ex: fallback), on génère un prix dynamique vérifié serveur
     if (lineItems.length === 0) {
-      const amountInCents = Math.round(totalAmount * 100);
+      const amountInCents = Math.round(verifiedTotalAmount * 100);
       const durationLabel = realDuration >= 60
         ? `${Math.floor(realDuration / 60)}h${realDuration % 60 > 0 ? (realDuration % 60).toString().padStart(2, '0') : ''}`
         : `${realDuration} min`;
@@ -354,8 +397,8 @@ export async function POST(request: NextRequest) {
       `Tarifs TTC (TVA 20% incluse). Attestation réglementaire Cerfa remise sur site à l'issue de l'intervention.`,
     ].join('\n\n');
 
+    // Activation automatique CB + Apple Pay + Google Pay + Link (optimisation conversion mobile)
     const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
       mode: 'payment',
       locale: 'fr',
       customer_email: (client.email && typeof client.email === 'string' && client.email.includes('@')) ? client.email.trim() : undefined,
@@ -377,12 +420,12 @@ export async function POST(request: NextRequest) {
         }
       },
 
-      // Données complètes stockées dans la session pour le webhook
+      // Données complètes + Attribution stockées dans la session pour le webhook
       metadata: {
         serviceId,
         serviceName,
         composition: composition ?? '',
-        totalAmount: String(totalAmount),
+        totalAmount: String(verifiedTotalAmount),
         durationMins: String(realDuration),
         date,
         timeSlot,
@@ -393,12 +436,68 @@ export async function POST(request: NextRequest) {
         clientAdresse: client.adresse ?? '',
         clientCodePostal: client.codePostal ?? '',
         clientVille: client.ville,
-        clientNotes: client.notes ?? '',
+        clientNotes: String(client.notes ?? '').slice(0, 450),
         isVrv: isVrv ? 'true' : 'false',
+        acquisitionChannel: channel,
+        utmSource: String(attrObj.utmSource ?? '').slice(0, 120),
+        utmMedium: String(attrObj.utmMedium ?? '').slice(0, 120),
+        utmCampaign: String(attrObj.utmCampaign ?? '').slice(0, 150),
+        utmTerm: String(attrObj.utmTerm ?? '').slice(0, 150),
+        utmContent: String(attrObj.utmContent ?? '').slice(0, 150),
+        gclid: String(attrObj.gclid ?? '').slice(0, 180),
+        gbraid: String(attrObj.gbraid ?? '').slice(0, 180),
+        wbraid: String(attrObj.wbraid ?? '').slice(0, 180),
+        landingPage: String(attrObj.landingPage ?? '').slice(0, 200),
+        referrer: String(attrObj.referrer ?? '').slice(0, 200),
+        consentAds: consentAds ? 'true' : 'false',
       },
 
       success_url: `${baseUrl}/booking/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url:  `${baseUrl}/booking/cancelled`,
+      cancel_url:  `${baseUrl}/booking/cancelled?service=${encodeURIComponent(serviceId)}`,
+    });
+
+    // Enregistrement immédiat Étape 5 (Début paiement) dans Acquisition Manager pour suivi temps réel & abandons
+    await serverIngest('upsert_booking_payment', {
+      stripe_session_id: session.id,
+      service_id: serviceId,
+      service_name: serviceName,
+      composition: composition ?? '',
+      is_vrv: Boolean(isVrv),
+      unit_counts: unitCounts || null,
+      duration_mins: realDuration,
+      travel_mins: Math.max(20, Math.round(distKm * 0.9)),
+      distance_km: distKm,
+      scheduled_date: date,
+      time_slot: timeSlot,
+      slot_start_time: slotStartTime,
+      client_name: client.nom,
+      client_email: client.email ?? '',
+      client_phone: client.telephone,
+      phone_normalized: String(client.telephone || '').replace(/[^0-9+]/g, '').replace(/^0(\d{9})$/, '+33$1'),
+      client_address: client.adresse ?? '',
+      client_postal_code: client.codePostal ?? '',
+      client_city: client.ville,
+      client_notes: client.notes ?? '',
+      amount_quoted_ttc: verifiedTotalAmount,
+      amount_paid_ttc: 0,
+      amount_ht: 0,
+      tva_rate: 20.0,
+      payment_status: 'checkout_started',
+      intervention_status: 'pending_payment',
+      funnel_step: 5,
+      acquisition_channel: channel,
+      utm_source: attrObj.utmSource ?? '',
+      utm_medium: attrObj.utmMedium ?? '',
+      utm_campaign: attrObj.utmCampaign ?? '',
+      utm_term: attrObj.utmTerm ?? '',
+      utm_content: attrObj.utmContent ?? '',
+      gclid: attrObj.gclid ?? '',
+      gbraid: attrObj.gbraid ?? '',
+      wbraid: attrObj.wbraid ?? '',
+      landing_page: attrObj.landingPage ?? '',
+      referrer: attrObj.referrer ?? '',
+      consent_ads_granted: Boolean(consentAds),
+      booked_at: new Date().toISOString(),
     });
 
     return NextResponse.json({ checkoutUrl: session.url, sessionId: session.id });

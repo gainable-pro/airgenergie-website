@@ -1,0 +1,8 @@
+# Strict Read-Only Configuration for Official Google Ads MCP Server (googleads/google-ads-mcp)
+# Referenced via environment variable: GOOGLE_ADS_MCP_TOOLS_CONFIG
+namespaces:
+  customers: true
+  search: true
+  metadata: true
+  labels: false
+  assets: false

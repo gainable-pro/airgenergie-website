@@ -4,6 +4,7 @@ import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle, Calendar, Phone, Mail, Clock, MapPin, Home, ArrowRight, Download, FileText } from 'lucide-react';
+import { trackFunnelStep } from '@/lib/attribution-client';
 
 interface SessionData {
   id: string;
@@ -37,6 +38,16 @@ function SuccessContent() {
         .then((data) => {
           if (!data.error) {
             setSession(data);
+            // Conversion déclenchée UNIQUEMENT si le serveur Stripe confirme paymentStatus === 'paid', dédupliquée par session.id
+            if (data.paymentStatus === 'paid' && data.id) {
+              trackFunnelStep({
+                stepNumber: 6,
+                stepName: 'payment_confirmed',
+                serviceId: data.metadata?.serviceId || undefined,
+                valueEur: typeof data.amountTotal === 'number' ? data.amountTotal : undefined,
+                transactionId: data.id,
+              });
+            }
           }
         })
         .catch((err) => console.error('Error fetching session details:', err))

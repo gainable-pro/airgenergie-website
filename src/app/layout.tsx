@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import Link from 'next/link';
-import Image from 'next/image';
+import PublicChrome from "@/components/layout/PublicChrome";
 import { getSeoDomain, getSeoAlternates } from "@/lib/seo-url";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -186,9 +184,7 @@ export default async function RootLayout({
         />
       </head>
       <body>
-        <Navbar />
-        <main>{children}</main>
-        <Footer />
+        <PublicChrome footer={<Footer />}>{children}</PublicChrome>
       </body>
     </html>
   );

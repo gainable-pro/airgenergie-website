@@ -159,13 +159,15 @@ export async function createCalendarEvent(data: BookingCalendarData) {
     const startTime = data.slotStartTime || (data.timeSlot ? data.timeSlot.split(' ')[0] : '08:00');
 
     // Calcul de l'heure de fin :
-    // Si le créneau horaire sélectionné est une plage de 2h (ex: "14:00 - 16:00"), on bloque les 2h complètes dans l'agenda
+    // On bloque au minimum la plage de 2h sélectionnée, et si la prestation + trajet dépasse 2h (ex: VMC 2h30 + 25 min),
+    // on étend l'événement afin de protéger automatiquement le créneau suivant contre tout chevauchement.
+    const minSlotBlockMins = Math.max(120, realDuration + TRAVEL_BUFFER_MINUTES);
     let endTime: string;
-    if (data.timeSlot && data.timeSlot.includes('-')) {
+    if (data.timeSlot && data.timeSlot.includes('-') && minSlotBlockMins <= 120) {
       const parts = data.timeSlot.split('-').map(s => s.trim());
       endTime = parts[1] || slotStartToEndTime(startTime, 120);
     } else {
-      endTime = slotStartToEndTime(startTime, 120); // 2h par défaut
+      endTime = slotStartToEndTime(startTime, minSlotBlockMins);
     }
 
     const interventionStart = parseTimeOnDate(data.date, startTime);
@@ -234,4 +236,59 @@ export async function createCalendarEvent(data: BookingCalendarData) {
     console.error('❌ Erreur lors de la création de l\'événement Google Calendar:', error);
     return null;
   }
+}
+
+export async function listCalendarEventsRange(startDateStr: string, endDateStr: string) {
+  const calendarId = getCalendarId();
+  const calendar = getGoogleCalendarClient('read');
+  const startOffset = getParisOffset(startDateStr);
+  const endOffset = getParisOffset(endDateStr);
+  const res = await calendar.events.list({
+    calendarId,
+    timeMin: `${startDateStr}T00:00:00${startOffset}`,
+    timeMax: `${endDateStr}T23:59:59${endOffset}`,
+    singleEvents: true,
+    orderBy: 'startTime',
+    maxResults: 250,
+  });
+  return res.data.items ?? [];
+}
+
+export async function rescheduleCalendarEvent(params: {
+  eventId: string;
+  newDate: string;
+  newTimeSlot: string;
+  durationMins?: number;
+}) {
+  const calendarId = getCalendarId();
+  const calendar = getGoogleCalendarClient('write');
+  const startTime = params.newTimeSlot.split('-')[0]?.trim() || '08:00';
+  const blockMins = Math.max(120, (params.durationMins || 45) + TRAVEL_BUFFER_MINUTES);
+  const endTime =
+    params.newTimeSlot.includes('-') && blockMins <= 120
+      ? params.newTimeSlot.split('-')[1]?.trim() || slotStartToEndTime(startTime, 120)
+      : slotStartToEndTime(startTime, blockMins);
+
+  const start = parseTimeOnDate(params.newDate, startTime);
+  const end = parseTimeOnDate(params.newDate, endTime);
+
+  const updated = await calendar.events.patch({
+    calendarId,
+    eventId: params.eventId,
+    requestBody: {
+      start: { dateTime: start.toISOString(), timeZone: 'Europe/Paris' },
+      end: { dateTime: end.toISOString(), timeZone: 'Europe/Paris' },
+    },
+  });
+  return updated.data;
+}
+
+export async function cancelCalendarEvent(eventId: string) {
+  const calendarId = getCalendarId();
+  const calendar = getGoogleCalendarClient('write');
+  await calendar.events.delete({
+    calendarId,
+    eventId,
+  });
+  return true;
 }

@@ -14,7 +14,7 @@ export default function robots(): MetadataRoute.Robots {
                     'Claude-SearchBot',
                 ],
                 allow: '/',
-                disallow: ['/admin/', '/api/', '/_api/', '/_partials/', '/*?domain='],
+                disallow: ['/admin', '/admin/', '/api/', '/_api/', '/_partials/', '/*?domain='],
             },
             {
                 userAgent: '*',

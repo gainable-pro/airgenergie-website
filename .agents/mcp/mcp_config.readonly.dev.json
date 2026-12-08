@@ -1,0 +1,49 @@
+{
+  "$comment": "Modèle de configuration MCP en LECTURE SEULE par défaut pour AirGEnergie Acquisition Manager (Environnement de développement). Ne jamais commiter de clés secrètes réelles.",
+  "mcpServers": {
+    "google-ads-readonly": {
+      "command": "google-ads-mcp",
+      "env": {
+        "GOOGLE_PROJECT_ID": "${GOOGLE_PROJECT_ID}",
+        "GOOGLE_ADS_CLIENT_ID": "${GOOGLE_ADS_CLIENT_ID}",
+        "GOOGLE_ADS_CLIENT_SECRET": "${GOOGLE_ADS_CLIENT_SECRET}",
+        "GOOGLE_ADS_REFRESH_TOKEN": "${GOOGLE_ADS_REFRESH_TOKEN}",
+        "GOOGLE_ADS_LOGIN_CUSTOMER_ID": "${GOOGLE_ADS_LOGIN_CUSTOMER_ID}",
+        "GOOGLE_ADS_MCP_TOOLS_CONFIG": "C:/Users/gmaro/.gemini/antigravity-ide/scratch/airgenergie/.agents/mcp/google-ads-tools-config.readonly.yaml"
+      }
+    },
+    "stripe": {
+      "url": "https://mcp.stripe.com"
+    },
+    "supabase-readonly": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest",
+        "--read-only",
+        "--project-ref=${SUPABASE_PROJECT_REF}"
+      ],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "${SUPABASE_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest",
+        "--headless"
+      ]
+    },
+    "github-readonly": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_READONLY_PAT}"
+      }
+    }
+  }
+}

@@ -1,107 +1,234 @@
 .adminContainer {
-    display: flex;
-    min-height: 100vh;
-    background-color: #F1F5F9;
+  display: flex;
+  min-height: 100vh;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-variant-numeric: tabular-nums;
 }
 
 .sidebar {
-    width: 250px;
-    background-color: #0F172A;
-    color: white;
-    display: flex;
-    flex-direction: column;
-    position: fixed;
-    height: 100vh;
+  width: 272px;
+  background: #0F172A;
+  color: #F8FAFC;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  border-right: 1px solid #1E293B;
+  z-index: 40;
 }
 
 .sidebarHeader {
-    padding: 1.5rem;
-    border-bottom: 1px solid #1E293B;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+  padding: 1.35rem 1.25rem 1.1rem;
+  border-bottom: 1px solid #1E293B;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.brandTitle {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.brandSubtitle {
+  font-size: 0.73rem;
+  color: #38BDF8;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-top: 0.2rem;
 }
 
 .adminBadge {
-    background: #FF6B00;
-    font-size: 0.7rem;
-    padding: 0.2rem 0.4rem;
-    border-radius: 4px;
-    font-weight: bold;
+  background: rgba(0, 145, 218, 0.2);
+  color: #38BDF8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+}
+
+.navGroupLabel {
+  font-size: 0.67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748B;
+  padding: 1rem 1.25rem 0.35rem;
 }
 
 .sidebarNav {
-    padding: 1rem;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem 0.75rem 1rem;
+  gap: 0.2rem;
+  flex: 1;
 }
 
 .navItem {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border-radius: 6px;
-    color: #94A3B8;
-    transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 0.6rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #CBD5E1;
+  transition: all 0.15s ease;
+  text-decoration: none;
 }
 
-.navItem:hover,
-.navItem.active {
-    background-color: #1E293B;
-    color: white;
+.navItem:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #FFFFFF;
 }
 
-.navItem.active {
-    border-left: 3px solid #FF6B00;
+.active {
+  background: linear-gradient(135deg, #0091DA 0%, #006BA6 100%);
+  color: #FFFFFF !important;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 145, 218, 0.28);
 }
 
 .sidebarFooter {
-    padding: 1rem;
-    border-top: 1px solid #1E293B;
+  padding: 1rem 1rem 1.2rem;
+  border-top: 1px solid #1E293B;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.userChip {
+  font-size: 0.76rem;
+  color: #94A3B8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .logoutBtn {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: none;
-    border: none;
-    color: #EF4444;
-    /* Red for logout */
-    cursor: pointer;
-    padding: 0.5rem;
-    width: 100%;
-    text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.55rem;
+  border: 1px solid #334155;
+  background: #1E293B;
+  color: #F8FAFC;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .logoutBtn:hover {
-    background: #1E293B;
-    border-radius: 6px;
+  background: #EF4444;
+  border-color: #EF4444;
+}
+
+.mainWrapper {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topBar {
+  background: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
+  padding: 0.8rem 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex-wrap: wrap;
+}
+
+.mobileMenuBtn {
+  display: none;
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  border-radius: 0.5rem;
+  padding: 0.45rem;
+  cursor: pointer;
+  color: #0F172A;
+}
+
+.statusPills {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pillOk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+}
+
+.pillWarn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: #FFFBEB;
+  color: #92400E;
+  border: 1px solid #FDE68A;
 }
 
 .mainContent {
-    flex: 1;
-    margin-left: 250px;
-    /* Offset for sidebar */
-    padding: 2rem;
+  padding: 1.75rem 2rem 3rem;
+  max-width: 1480px;
+  width: 100%;
+  margin: 0 auto;
 }
 
-@media (max-width: 768px) {
-    .sidebar {
-        width: 60px;
-    }
-
-    .sidebarHeader h2,
-    .adminBadge,
-    .navItem span,
-    .logoutBtn span {
-        display: none;
-    }
-
-    .mainContent {
-        margin-left: 60px;
-    }
+@media (max-width: 1024px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+  }
+  .sidebarOpen {
+    transform: translateX(0);
+  }
+  .mobileMenuBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mainContent {
+    padding: 1.25rem 1rem 2.5rem;
+  }
 }

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { Check, Calendar as CalendarIcon, Clock, User, Phone, Mail, MapPin, ChevronRight, ChevronLeft, ShieldCheck, Info, Loader2 } from 'lucide-react';
 import { BOOKING_CITIES_50KM, BOOKING_CITIES_100KM } from '@/lib/seo-data';
+import { captureAndGetAttribution, getStoredConsent, trackFunnelStep } from '@/lib/attribution-client';
 
 const MAINTENANCE_SERVICES = [
   { id: 'devis', name: 'Étude & Devis d\'installation', price: 0, duration: '45 min', desc: 'Déplacement gratuit pour étudier votre projet d\'installation de climatisation ou pompe à chaleur.' },
@@ -139,6 +140,7 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
         setTermsAccepted(false);
         const defaults = SERVICE_DEFAULT_UNITS[service.id] ?? { split: 1, gainable: 0, cassette: 0, console: 0 };
         setUnitCounts({ split: 0, gainable: 0, cassette: 0, console: 0, ...defaults });
+        trackFunnelStep({ stepNumber: 3, stepName: 'begin_booking', serviceId: service.id, valueEur: service.price });
       }
     }
   }, [initialServiceId]);
@@ -238,6 +240,9 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
       return;
     }
     if (step === 1 && (!selectedDate || !selectedTimeSlot)) return;
+    if (step === 1) {
+      trackFunnelStep({ stepNumber: 4, stepName: 'select_slot', serviceId: selectedService.id, valueEur: finalTotal });
+    }
     setStep(step + 1);
   };
 
@@ -273,6 +278,10 @@ Conditions d'intervention : ACCEPTÉES
 Notes client : ${formData.notes || 'Aucune'}`;
 
     try {
+      const attr = captureAndGetAttribution();
+      const consent = getStoredConsent();
+      trackFunnelStep({ stepNumber: 5, stepName: 'begin_checkout', serviceId: selectedService.id, valueEur: finalTotal });
+
       const response = await fetch('/api/checkout', {
         method: 'POST',
         headers: {
@@ -290,6 +299,8 @@ Notes client : ${formData.notes || 'Aucune'}`;
           client: formData,
           isVrv,
           unitCounts: isComposer ? unitCounts : null,
+          attribution: attr,
+          consentAds: Boolean(consent?.ads),
         }),
       });
 

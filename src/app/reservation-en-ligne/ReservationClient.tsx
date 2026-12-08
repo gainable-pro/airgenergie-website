@@ -270,6 +270,19 @@ export default function ReservationClient() {
   const [preselectedService, setPreselectedService] = useState<string | undefined>(undefined);
   const [activeCategory, setActiveCategory] = useState<string>('all');
 
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const svc = sp.get('service');
+      if (svc && DETAILED_SERVICES.some((s) => s.id === svc)) {
+        setPreselectedService(svc);
+        setTimeout(() => {
+          document.getElementById('reserve')?.scrollIntoView({ behavior: 'smooth' });
+        }, 250);
+      }
+    }
+  }, []);
+
   const handleSelectService = (serviceId: string) => {
     setPreselectedService(serviceId);
     const element = document.getElementById('reserve');
