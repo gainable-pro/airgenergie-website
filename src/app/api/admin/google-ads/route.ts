@@ -477,6 +477,63 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Fallback : si une campagne vient d'être créée/activée aujourd'hui avec 0 impression, remonter quand même son statut live
+    if (syncedRows === 0) {
+      const liveStatusRes = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:searchStream`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${adsAuth.accessToken}`,
+            'Content-Type': 'application/json',
+            'x-goog-user-project': adsAuth.projectId,
+          },
+          body: JSON.stringify({
+            query: `
+              SELECT
+                campaign.id,
+                campaign.name,
+                campaign.status,
+                metrics.impressions,
+                metrics.clicks,
+                metrics.cost_micros,
+                metrics.conversions,
+                metrics.conversions_value
+              FROM campaign
+              WHERE campaign.status != 'REMOVED'
+            `,
+          }),
+        }
+      );
+
+      if (liveStatusRes.ok) {
+        const liveBatches = await liveStatusRes.json();
+        const todayIso = new Date().toISOString().slice(0, 10);
+        for (const batch of Array.isArray(liveBatches) ? liveBatches : []) {
+          for (const row of batch.results || []) {
+            await ctx.db.from('am_ads_metrics_daily').upsert(
+              {
+                metric_date: todayIso,
+                campaign_id: String(row.campaign?.id || 'unknown'),
+                campaign_name: String(row.campaign?.name || 'Campagne Google Ads'),
+                campaign_status: String(row.campaign?.status || 'PAUSED'),
+                impressions: Number(row.metrics?.impressions || 0),
+                clicks: Number(row.metrics?.clicks || 0),
+                cost_eur: Math.round((Number(row.metrics?.costMicros || 0) / 1e6) * 100) / 100,
+                conversions: Number(row.metrics?.conversions || 0),
+                conversion_value_eur: Number(row.metrics?.conversionsValue || 0),
+                device: 'ALL',
+                is_real_api_data: true,
+                synced_at: new Date().toISOString(),
+              },
+              { onConflict: 'metric_date,campaign_id,device' }
+            );
+            syncedRows++;
+          }
+        }
+      }
+    }
+
     await ctx.db
       .from('am_oauth_connections')
       .update({ last_synced_at: new Date().toISOString() })

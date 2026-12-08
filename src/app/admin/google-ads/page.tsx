@@ -47,7 +47,21 @@ interface OAuthState {
   account_identifier?: string | null;
   google_project_id?: string | null;
   oauth_client_id?: string | null;
+  conversion_action_id?: string | null;
   last_synced_at?: string | null;
+}
+
+interface AdsMetricRow {
+  metric_date: string;
+  campaign_id: string;
+  campaign_name: string;
+  campaign_status: string;
+  impressions: number;
+  clicks: number;
+  cost_eur: number;
+  conversions: number;
+  conversion_value_eur: number;
+  synced_at?: string | null;
 }
 
 const STATUS_BADGES_FR: Record<string, { label: string; bg: string; color: string; border: string }> = {
@@ -81,6 +95,7 @@ function GoogleAdsContent() {
   const searchParams = useSearchParams();
   const [services, setServices] = useState<EligibleService[]>([]);
   const [proposals, setProposals] = useState<ProposalRow[]>([]);
+  const [metrics, setMetrics] = useState<AdsMetricRow[]>([]);
   const [totalSpent, setTotalSpent] = useState<number>(0);
   const [killSwitch, setKillSwitch] = useState<boolean>(false);
   const [globalCap, setGlobalCap] = useState<number>(2000);
@@ -115,6 +130,7 @@ function GoogleAdsContent() {
       const json = await res.json();
       setServices(json.eligibleServices || []);
       setProposals(json.proposals || []);
+      setMetrics(json.metrics || []);
       setTotalSpent(json.totalSpentEur || 0);
       setKillSwitch(Boolean(json.settings?.ads_kill_switch));
       setGlobalCap(Number(json.settings?.ads_global_budget_cap_eur || 2000));
@@ -430,7 +446,7 @@ function GoogleAdsContent() {
                       setMsg(
                         `✅ Terminé ! Marquage auto: ${r.autoTagging} • Conversion Stripe ID: ${r.conversionActionId || 'non créé'} (${r.existingConversionsCount || 0} anciennes détectées) • ${r.imagesAttached || 0}/3 photos ajoutées • Campagne remise en PAUSE: ${r.campaignPaused ? 'Oui' : 'Non'}${warn}`
                       );
-                      await loadData();
+                      await load();
                     }
                   } finally {
                     setSyncingLive(false);
@@ -612,6 +628,113 @@ function GoogleAdsContent() {
           {msg}
         </div>
       )}
+
+      {/* REPORTING LIVE GOOGLE ADS (CLICS, IMPRESSIONS, COÛT, CONVERSIONS, STATUT RÉEL) */}
+      <div
+        style={{
+          background: '#FFFFFF',
+          border: '1.5px solid #CBD5E1',
+          borderRadius: '1rem',
+          padding: '1.35rem',
+          marginBottom: '1.75rem',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1rem' }}>
+          <div>
+            <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+              📊 Reporting Live Google Ads (30 derniers jours)
+            </h2>
+            <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.2rem' }}>
+              {oauth.conversion_action_id
+                ? `✅ Conversion Stripe reliée (ID ${oauth.conversion_action_id}) • Marquage auto gclid actif`
+                : '⚠️ Cliquez sur "Configurer Conversion Stripe + Photos" pour relier Stripe'}
+              {oauth.last_synced_at
+                ? ` • Dernière synchro : ${new Date(oauth.last_synced_at).toLocaleString('fr-FR')}`
+                : ''}
+            </div>
+          </div>
+        </div>
+
+        {(() => {
+          const totalImpr = metrics.reduce((a, m) => a + Number(m.impressions || 0), 0);
+          const totalClicks = metrics.reduce((a, m) => a + Number(m.clicks || 0), 0);
+          const totalCost = metrics.reduce((a, m) => a + Number(m.cost_eur || 0), 0);
+          const totalConv = metrics.reduce((a, m) => a + Number(m.conversions || 0), 0);
+          const totalVal = metrics.reduce((a, m) => a + Number(m.conversion_value_eur || 0), 0);
+          const ctr = totalImpr > 0 ? ((totalClicks / totalImpr) * 100).toFixed(2) : '0.00';
+          const avgCpc = totalClicks > 0 ? (totalCost / totalClicks).toFixed(2) : '0.00';
+
+          return (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '0.75rem', marginBottom: '1.1rem' }}>
+                {[
+                  { label: 'Impressions', value: totalImpr.toLocaleString('fr-FR'), color: '#0F172A' },
+                  { label: 'Clics', value: totalClicks.toLocaleString('fr-FR'), color: '#0091DA' },
+                  { label: 'CTR', value: `${ctr} %`, color: '#0F172A' },
+                  { label: 'CPC moyen', value: `${avgCpc} €`, color: '#0F172A' },
+                  { label: 'Coût réel', value: `${totalCost.toFixed(2)} €`, color: '#DC2626' },
+                  { label: 'Conversions Stripe', value: `${totalConv} (${totalVal.toFixed(0)} €)`, color: '#059669' },
+                ].map((kpi) => (
+                  <div key={kpi.label} style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.75rem', padding: '0.75rem' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B' }}>{kpi.label}</div>
+                    <div style={{ fontSize: '1.18rem', fontWeight: 900, color: kpi.color, marginTop: '0.2rem' }}>{kpi.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              {metrics.length > 0 ? (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#64748B' }}>
+                        <th style={{ padding: '0.5rem 0.4rem' }}>Date</th>
+                        <th style={{ padding: '0.5rem 0.4rem' }}>Campagne Google Ads</th>
+                        <th style={{ padding: '0.5rem 0.4rem' }}>Statut réel</th>
+                        <th style={{ padding: '0.5rem 0.4rem', textAlign: 'right' }}>Impr.</th>
+                        <th style={{ padding: '0.5rem 0.4rem', textAlign: 'right' }}>Clics</th>
+                        <th style={{ padding: '0.5rem 0.4rem', textAlign: 'right' }}>Coût</th>
+                        <th style={{ padding: '0.5rem 0.4rem', textAlign: 'right' }}>Conv.</th>
+                        <th style={{ padding: '0.5rem 0.4rem', textAlign: 'right' }}>CA €</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {metrics.slice(0, 15).map((m, idx) => (
+                        <tr key={`${m.metric_date}-${m.campaign_id}-${idx}`} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '0.55rem 0.4rem', fontWeight: 600 }}>{m.metric_date}</td>
+                          <td style={{ padding: '0.55rem 0.4rem', fontWeight: 700, color: '#0F172A' }}>{m.campaign_name}</td>
+                          <td style={{ padding: '0.55rem 0.4rem' }}>
+                            <span
+                              style={{
+                                padding: '0.18rem 0.55rem',
+                                borderRadius: '999px',
+                                fontSize: '0.73rem',
+                                fontWeight: 800,
+                                background: m.campaign_status === 'ENABLED' ? '#ECFDF5' : '#FFFBEB',
+                                color: m.campaign_status === 'ENABLED' ? '#047857' : '#92400E',
+                              }}
+                            >
+                              {m.campaign_status === 'ENABLED' ? '🟢 EN LIGNE' : '⏸️ EN PAUSE'}
+                            </span>
+                          </td>
+                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right' }}>{m.impressions}</td>
+                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right', fontWeight: 800, color: '#0091DA' }}>{m.clicks}</td>
+                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right' }}>{Number(m.cost_eur).toFixed(2)} €</td>
+                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right', fontWeight: 800, color: '#059669' }}>{m.conversions}</td>
+                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right' }}>{Number(m.conversion_value_eur).toFixed(0)} €</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.82rem', color: '#64748B', background: '#F8FAFC', borderRadius: '0.6rem', padding: '0.75rem 1rem' }}>
+                  Cliquez sur <strong>« Synchroniser Google Ads »</strong> en haut pour afficher votre campagne en direct (statut réel, impressions, clics, coût et conversions Stripe).
+                </div>
+              )}
+            </>
+          );
+        })()}
+      </div>
 
       {/* GÉNÉRATEUR DE CAMPAGNE SEARCH SUR MESURE */}
       <form
@@ -819,7 +942,7 @@ function GoogleAdsContent() {
                         body: JSON.stringify({ action: 'delete_proposal', proposalId: p.id }),
                       });
                       setMsg('🗑️ Brouillon supprimé.');
-                      await loadData();
+                      await load();
                     }}
                     style={{
                       padding: '0.55rem 0.9rem',
