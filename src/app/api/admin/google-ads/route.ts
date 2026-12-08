@@ -60,6 +60,27 @@ function trimMax(str: string, maxLen: number): string {
   return str.length <= maxLen ? str : str.slice(0, maxLen).trim();
 }
 
+function extractGoogleAdsError(rawText: string): string {
+  try {
+    const parsed = JSON.parse(rawText);
+    const root = Array.isArray(parsed) ? parsed[0]?.error : parsed?.error;
+    const details = root?.details || [];
+    for (const d of details) {
+      const firstErr = d?.errors?.[0];
+      if (firstErr) {
+        const codeObj = firstErr.errorCode || {};
+        const codeKey = Object.keys(codeObj)[0];
+        const codeVal = codeKey ? `${codeKey}=${codeObj[codeKey]}` : '';
+        return `${codeVal ? `[${codeVal}] ` : ''}${firstErr.message || root?.message || rawText.slice(0, 350)}`;
+      }
+    }
+    if (root?.message) return `${root.status || ''} : ${root.message}`;
+  } catch {
+    // Fallback texte brut
+  }
+  return rawText.slice(0, 450);
+}
+
 function buildCampaignProposalConfig(params: {
   serviceId: string;
   catalogName: string;
@@ -390,7 +411,7 @@ export async function POST(request: NextRequest) {
 
     if (!res.ok) {
       const txt = await res.text();
-      return NextResponse.json({ error: `Erreur API Google Ads (${res.status}) : ${txt.slice(0, 280)}` }, { status: 400 });
+      return NextResponse.json({ error: `Erreur API Google Ads (${res.status}) : ${extractGoogleAdsError(txt)}` }, { status: 400 });
     }
 
     const batches = await res.json();
@@ -694,7 +715,7 @@ export async function POST(request: NextRequest) {
           newStatus = 'PUSHED_TO_ADS_PAUSED';
         } else {
           const errTxt = await batchRes.text();
-          apiErrorDetail = errTxt.slice(0, 300);
+          apiErrorDetail = extractGoogleAdsError(errTxt);
         }
       } catch (e: unknown) {
         apiErrorDetail = e instanceof Error ? e.message : 'Erreur réseau Google Ads';
@@ -732,6 +753,12 @@ export async function POST(request: NextRequest) {
   if (body.action === 'reject_proposal' && body.proposalId) {
     await ctx.db.from('am_ads_proposals').update({ api_status: 'REJECTED' }).eq('id', body.proposalId);
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'REJECT_ADS_PROPOSAL', 'am_ads_proposals', body.proposalId);
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
+  }
+
+  if (body.action === 'delete_proposal' && body.proposalId) {
+    await ctx.db.from('am_ads_proposals').delete().eq('id', body.proposalId);
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'DELETE_ADS_PROPOSAL', 'am_ads_proposals', body.proposalId);
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
   }
 

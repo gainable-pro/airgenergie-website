@@ -100,7 +100,7 @@ function GoogleAdsContent() {
   const [selectedService, setSelectedService] = useState<string>('preventive');
   const [citiesText, setCitiesText] = useState<string>('Miramas, Salon-de-Provence, Aix-en-Provence, Istres, Martigues');
   const [radiusKm, setRadiusKm] = useState<number>(45);
-  const [dailyBudget, setDailyBudget] = useState<number>(8);
+  const [dailyBudget, setDailyBudget] = useState<number>(16);
   const [maxCpc, setMaxCpc] = useState<number>(2.0);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -762,6 +762,33 @@ function GoogleAdsContent() {
                 >
                   <Download size={15} /> Télécharger CSV Google Ads Editor (Import 1 clic)
                 </button>
+
+                {p.api_status !== 'PUSHED_TO_ADS_PAUSED' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch('/api/admin/google-ads', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'delete_proposal', proposalId: p.id }),
+                      });
+                      setMsg('🗑️ Brouillon supprimé.');
+                      await loadData();
+                    }}
+                    style={{
+                      padding: '0.55rem 0.9rem',
+                      borderRadius: '0.5rem',
+                      border: '1px solid #FECACA',
+                      background: '#FEF2F2',
+                      color: '#B91C1C',
+                      fontWeight: 700,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Supprimer ce brouillon
+                  </button>
+                )}
 
                 {p.api_status === 'PENDING_MANUAL_VALIDATION' && (
                   <button
