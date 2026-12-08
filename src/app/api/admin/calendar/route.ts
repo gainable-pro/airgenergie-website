@@ -115,9 +115,9 @@ export async function GET(request: NextRequest) {
 
   const adPressureRecommendation =
     fillRate14dPct < 45
-      ? 'Pression Ads HAUTE recommandée : nombreux créneaux libres sous 14j — pousser PAC Air/Eau (270 €), Entretien Clim (156–380 €), VMC (230 €) et Diagnostic (100 €).'
+      ? 'Pression Ads HAUTE recommandée : nombreux créneaux libres sous 14j — pousser Entretien Clim Préventif/Multi-split (156–380 €), Curatif Vapeur (192 €) et Gainable (220 €).'
       : fillRate14dPct < 80
-      ? 'Pression Ads ÉQUILIBRÉE : planning bien alimenté — concentrer le budget sur les forfaits à forte marge horaire (PAC Air/Eau 270 €, Gainable 220 €, Bi/Tri-split).'
+      ? 'Pression Ads ÉQUILIBRÉE : planning bien alimenté — concentrer le budget sur Entretien Clim Multi-split (270–380 €) et Gainable (220 €).'
       : 'Planning > 80 % rempli : réduire le CPC max sur les petites prestations éloignées et privilégier la proximité Miramas/Salon/Istres.';
 
   const res = NextResponse.json({
