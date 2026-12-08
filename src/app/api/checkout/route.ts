@@ -4,6 +4,7 @@ import { VRV_COUPON_ID } from '@/lib/stripe-catalog';
 import { createCalendarEvent } from '@/lib/calendar';
 import { supabase } from '@/lib/supabaseClient';
 import { sendBookingNotificationEmail } from '@/lib/email';
+import { pushDemandToGainableAirGEnergie } from '@/lib/gainable-sync';
 import {
   classifyAcquisitionChannel,
   computeServerBookingPrice,
@@ -312,6 +313,27 @@ export async function POST(request: NextRequest) {
       } catch (e) {
         console.warn('Email notification error:', e);
       }
+
+      // 4. Synchroniser en temps réel sur le compte AIR G ENERGIE de Gainable.fr
+      await pushDemandToGainableAirGEnergie({
+        externalId: `free_booking_${date}_${timeSlot}_${client.telephone}`,
+        receivedAt: new Date().toISOString(),
+        sourceChannel: 'Air G Énergie • Réservation Devis Gratuit',
+        type: serviceId || 'devis',
+        nom: client.nom,
+        email: client.email || '',
+        telephone: client.telephone,
+        ville: client.ville || 'Bouches-du-Rhône',
+        code_postal: client.codePostal || '',
+        adresse: client.adresse || '',
+        projet: `Étude & Devis — ${serviceName}${composition ? ` (${composition})` : ''}`,
+        message: client.notes
+          ? `Demande de rendez-vous devis gratuit.\nNotes client : ${client.notes}`
+          : `Demande de rendez-vous devis gratuit sur airgenergie.fr (${serviceName}).`,
+        scheduledAt: date,
+        timeSlot,
+        amountLabel: 'Étude & Devis Gratuit (0 €)',
+      });
 
       return NextResponse.json({
         freeService: true,

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { pushDemandToGainableAirGEnergie } from '@/lib/gainable-sync';
 
 export async function POST(request: Request) {
     try {
@@ -41,6 +42,23 @@ export async function POST(request: Request) {
                 <p><strong>Message:</strong></p>
                 <p>${message}</p>
             `,
+        });
+
+        const receivedAt = new Date().toISOString();
+        const resendId = (data as any)?.data?.id ? `resend_${(data as any).data.id}` : undefined;
+
+        // Synchronisation temps réel vers le compte AIR G ENERGIE sur Gainable.fr
+        await pushDemandToGainableAirGEnergie({
+            externalId: resendId,
+            receivedAt,
+            sourceChannel: 'Air G Énergie • Demande par Mail',
+            type: service || 'cvc',
+            nom: nom || 'Client Air G Énergie',
+            email,
+            telephone,
+            ville,
+            projet: service ? `Demande ${String(service).toUpperCase()}` : 'Demande Contact Site',
+            message,
         });
 
         // Sync with ProGBat as prospect/client in background

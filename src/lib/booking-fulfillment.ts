@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { createCalendarEvent } from './calendar';
 import { supabase } from './supabaseClient';
 import { sendBookingNotificationEmail, sendCustomerConfirmationEmail } from './email';
+import { pushDemandToGainableAirGEnergie } from './gainable-sync';
 
 // Global cache to avoid duplicate fulfillment runs in the same runtime
 const fulfilledSessions = new Set<string>();
@@ -184,12 +185,43 @@ export async function fulfillPaidBooking({ session, invoicePdf, hostedInvoiceUrl
     }
   })();
 
+  // 6. Synchronisation temps réel sur le compte AIR G ENERGIE de Gainable.fr (avec date exacte de paiement)
+  const receivedIso = session.created
+    ? new Date(session.created * 1000).toISOString()
+    : new Date().toISOString();
+
+  const gainableSyncPromise = pushDemandToGainableAirGEnergie({
+    externalId: `stripe_${sessionId}`,
+    receivedAt: receivedIso,
+    sourceChannel: 'Air G Énergie • Réservation en ligne',
+    type: serviceId || 'entretien',
+    nom: clientNom,
+    email: clientEmail,
+    telephone: clientTelephone,
+    ville: clientVille,
+    code_postal: clientCodePostal,
+    adresse: clientAdresse,
+    projet: `${serviceName}${composition ? ` (${composition})` : ''}`,
+    message: [
+      `Prestation réservée : ${serviceName}${composition ? ` (${composition})` : ''} (${totalAmount} € TTC payé via Stripe)`,
+      fullAddress ? `Adresse : ${fullAddress}` : null,
+      clientNotes ? `Notes client : ${clientNotes}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    scheduledAt: date,
+    timeSlot,
+    amountLabel: `${totalAmount} € TTC (Payé en ligne via Stripe)`,
+    invoiceUrl: invoicePdf || hostedInvoiceUrl || undefined,
+  });
+
   await Promise.allSettled([
     calendarPromise,
     supabasePromise,
     customerEmailPromise,
     adminNotificationPromise,
     progbatPromise,
+    gainableSyncPromise,
   ]);
 
   console.log(`✅ Réservation finalisée avec succès pour ${clientNom} (${sessionId})`);
