@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
-import { decryptOAuthToken, getAmServerSecret } from '@/lib/admin-auth';
+import { decryptOAuthToken, getDerivedServerIngestSecret } from '@/lib/admin-auth';
 
 export interface ServerConversionEventInput {
   transactionId: string; // Stripe Checkout Session ID (unique deduplication key)
@@ -51,7 +51,7 @@ async function resolveGoogleAdsServerCredentials(): Promise<{
   if (!customerId || !conversionActionId || !refreshToken || !clientId || !clientSecret) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const secret = getAmServerSecret();
+    const secret = getDerivedServerIngestSecret();
     if (url && anonKey && secret) {
       try {
         const supabase = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
