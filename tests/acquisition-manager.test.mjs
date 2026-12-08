@@ -53,13 +53,21 @@ test('1. Tarification serveur STRIPE_CATALOG exacte (zéro tarif fictif)', () =>
     }),
     { totalAmountTTC: 380, durationMins: 120 }
   );
-  // 4 splits = forfait tri-split 380 + 1 split 156 = 536 €
+  // 4 splits = forfait tri-split 380 + 1 split supplémentaire 130 = 510 €
   assert.equal(
     computeServerBookingPrice({
       serviceId: 'preventive',
       unitCounts: { split: 4, gainable: 0, cassette: 0, console: 0 },
     }).totalAmountTTC,
-    536
+    510
+  );
+  // 2 clims murales curatives = 2 x 192 = 384 € (non dégressif)
+  assert.equal(
+    computeServerBookingPrice({
+      serviceId: 'preventive',
+      unitCounts: { split: 0, curativeSplit: 2, gainable: 0, cassette: 0, console: 0 },
+    }).totalAmountTTC,
+    384
   );
   // Remise VRV -20% sur 2 gainables (2 x 220 = 440 -> 352 €)
   assert.equal(

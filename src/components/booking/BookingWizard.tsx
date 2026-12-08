@@ -25,7 +25,7 @@ const MAINTENANCE_SERVICES = [
 
 // Unit type prices for multi-unit and VRV composer
 const UNIT_PRICES = {
-  split: { label: 'Climatisation murale préventive', price: 156, duration: 45, note: 'Tarif dégressif dès 2 unités' },
+  split: { label: 'Climatisation murale préventive', price: 156, duration: 45, note: 'Dégressif : 2 = 270 €, 3 = 380 €, 4e+ = 130 €/u' },
   curativeSplit: { label: 'Climatisation murale curative', price: 192, duration: 60, note: 'Nettoyage en profondeur • Non dégressif' },
   gainable: { label: 'Gainable / Plénum', price: 220, duration: 45, note: '' },
   cassette: { label: 'Cassette 4 voies', price: 180, duration: 45, note: '' },
@@ -72,7 +72,7 @@ const calculateUnitTotal = (units: UnitCounts, isCurative: boolean, isVrv: boole
   } else {
     const numSplits = units.split;
     if (numSplits >= 3) {
-      splitsPrice = 380 + (numSplits - 3) * prices.split.price;
+      splitsPrice = 380 + (numSplits - 3) * 130;
     } else if (numSplits === 2) {
       splitsPrice = 270;
     } else if (numSplits === 1) {
@@ -135,6 +135,16 @@ export default function BookingWizard({ initialServiceId }: { initialServiceId?:
   const totalUnits = unitCounts.split + (unitCounts.curativeSplit || 0) + unitCounts.gainable + unitCounts.cassette + unitCounts.console;
 
   const composerTotal = isComposer ? calculateUnitTotal(unitCounts, isCurative, isVrv) : 0;
+  const composerBaseWithoutDiscount = isComposer
+    ? isCurative
+      ? composerTotal
+      : unitCounts.split * 156 +
+        (unitCounts.curativeSplit || 0) * 192 +
+        unitCounts.gainable * 220 +
+        unitCounts.cassette * 180 +
+        unitCounts.console * 165
+    : 0;
+  const composerSavings = Math.max(0, composerBaseWithoutDiscount - composerTotal);
   const composerDuration = isComposer ? calculateUnitDuration(unitCounts, isCurative) : 0;
   const simpleTotal = selectedService && !isComposer ? calculateSimplePrice(selectedService.id) : 0;
   const finalTotal = isComposer ? composerTotal : simpleTotal;
@@ -408,6 +418,16 @@ Notes client : ${formData.notes || 'Aucune'}`;
               <p style={{ fontSize: '0.9rem', color: 'var(--text-gray)', margin: 0 }}>{selectedService.desc}</p>
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
+              {isComposer && composerSavings > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.45rem', marginBottom: '0.15rem' }}>
+                  <span style={{ fontSize: '0.92rem', color: '#94A3B8', textDecoration: 'line-through', fontWeight: 700 }}>
+                    {composerBaseWithoutDiscount} €
+                  </span>
+                  <span style={{ fontSize: '0.73rem', fontWeight: 800, color: '#047857', background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '0.12rem 0.5rem', borderRadius: '999px' }}>
+                    -{composerSavings} € de remise
+                  </span>
+                </div>
+              )}
               <span style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary-blue)', display: 'block' }}>
                 {finalTotal === 0 && !isComposer ? 'Gratuit' : finalTotal === 0 ? 'À calculer' : `${finalTotal} €`}
                 {isVrv && finalTotal > 0 && <span style={{ fontSize: '0.75rem', color: '#48BB78', display: 'block', fontWeight: '700' }}>– 20% VRV inclus</span>}
@@ -441,8 +461,25 @@ Notes client : ${formData.notes || 'Aucune'}`;
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: '0.88rem', fontWeight: '700', color: '#0F172A', lineHeight: '1.2' }}>{unitInfo.label}</div>
                         <div style={{ fontSize: '0.78rem', color: count > 0 ? 'var(--primary-blue)' : 'var(--text-light)', fontWeight: '600', marginTop: '0.15rem' }}>
-                          {unitInfo.price} € / unité
-                          {isVrv && <span style={{ color: '#48BB78' }}> → {Math.round(unitInfo.price * 0.8)} €</span>}
+                          {!isCurative && unitKey === 'split' && count >= 2 ? (
+                            (() => {
+                              const base = count * 156;
+                              const actual = count === 2 ? 270 : 380 + (count - 3) * 130;
+                              const saved = base - actual;
+                              return (
+                                <span>
+                                  <strong>{actual} €</strong>{' '}
+                                  <span style={{ textDecoration: 'line-through', color: '#94A3B8' }}>{base} €</span>{' '}
+                                  <span style={{ color: '#059669', fontWeight: 800 }}>(-{saved} €)</span>
+                                </span>
+                              );
+                            })()
+                          ) : (
+                            <>
+                              {unitInfo.price} € / unité
+                              {isVrv && <span style={{ color: '#48BB78' }}> → {Math.round(unitInfo.price * 0.8)} €</span>}
+                            </>
+                          )}
                         </div>
                         {unitInfo.note && (
                           <div style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '0.15rem' }}>

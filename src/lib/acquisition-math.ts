@@ -194,7 +194,8 @@ export function computeServerBookingPrice(params: {
     if (isCurative) {
       splitsPrice = splitQty * STRIPE_CATALOG['curative-split'].price;
     } else if (splitQty >= 3) {
-      splitsPrice = STRIPE_CATALOG['tri-split'].price + (splitQty - 3) * STRIPE_CATALOG['preventive-split'].price;
+      // 3 unités = 380 €, puis 130 € TTC par unité supplémentaire dès la 4e
+      splitsPrice = STRIPE_CATALOG['tri-split'].price + (splitQty - 3) * 130;
     } else if (splitQty === 2) {
       splitsPrice = STRIPE_CATALOG['double-split'].price;
     } else if (splitQty === 1) {

@@ -136,10 +136,10 @@ function buildStripeLineItems(
             "Forfait préférentiel pour 3 unités splits intérieures et groupe extérieur : nettoyage complet des filtres, désinfection des 3 turbines, contrôle étanchéité et pressions frigorifiques."
           ));
           lineItems.push(formatItem(
-            "Split mural supplémentaire — Entretien préventif complet",
-            156,
+            "Climatisation murale préventive supplémentaire (tarif dégressif dès la 4e unité)",
+            130,
             splitCount - 3,
-            "Nettoyage, désinfection antibactérienne et contrôle de performance pour unité split murale supplémentaire."
+            "Nettoyage, désinfection antibactérienne et contrôle de performance pour unité split murale supplémentaire (tarif dégressif 130 € TTC)."
           ));
         }
       }
