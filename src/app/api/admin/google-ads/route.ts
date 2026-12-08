@@ -170,39 +170,75 @@ function buildCampaignProposalConfig(params: {
     { matchType: 'PHRASE', rawText: kw, text: `"${kw}"` },
   ]);
 
-  const headlines = [
-    trimMax(shortLabel, 30),
-    trimMax(serviceId === 'preventive' ? `Dès ${priceTTC} € TTC (Dégressif)` : `Forfait Réel ${priceTTC} € TTC`, 30),
-    trimMax(serviceId === 'preventive' ? 'Split, Multi-Split & Gainable' : 'Réservation Directe en Ligne', 30),
-    trimMax('Créneau En Direct Sous 48h', 30),
-    trimMax('Artisan RGE QualiPAC (13)', 30),
-    trimMax('Attestation Cerfa Incluse', 30),
-    trimMax(`Intervention ${mainCity} & 13`, 30),
-    trimMax('Paiement En Ligne Sécurisé', 30),
-    trimMax('Frigoriste Certifié Miramas', 30),
-    trimMax('Tarif Fixe Sans Surprise', 30),
-    trimMax('Facture TVA Immédiate', 30),
-    trimMax('Air G Énergie — Bouches-Rhône', 30),
-  ];
+  const headlines =
+    serviceId === 'preventive'
+      ? [
+          trimMax('Entretien de Climatisation', 30),
+          trimMax(`À partir de ${priceTTC} € TTC`, 30),
+          trimMax('Tarif Dégressif Multi-Unités', 30),
+          trimMax('Mural, Split, Gainable & Plus', 30),
+          trimMax('Réservation Directe en Ligne', 30),
+          trimMax('Plus de 200 Avis 5 Étoiles', 30),
+          trimMax('Air G Énergie — Confort & Pro', 30),
+          trimMax('Créneau Selon Vos Dispos', 30),
+          trimMax('Attestation Cerfa Incluse', 30),
+          trimMax('Intervention Bouches-du-Rhône', 30),
+          trimMax('Tarif Fixe Sans Surprise', 30),
+          trimMax('Paiement Sécurisé en Ligne', 30),
+        ]
+      : [
+          trimMax(shortLabel, 30),
+          trimMax(`Forfait Réel ${priceTTC} € TTC`, 30),
+          trimMax('Réservation Directe en Ligne', 30),
+          trimMax('Plus de 200 Avis 5 Étoiles', 30),
+          trimMax('Créneau Selon Vos Dispos', 30),
+          trimMax('Attestation Cerfa Incluse', 30),
+          trimMax('Intervention Bouches-du-Rhône', 30),
+          trimMax('Paiement Sécurisé en Ligne', 30),
+          trimMax('Air G Énergie — Confort & Pro', 30),
+          trimMax('Tarif Fixe Sans Surprise', 30),
+          trimMax('Facture TVA Immédiate', 30),
+          trimMax('Frigoriste Qualifié (13)', 30),
+        ];
 
-  const descriptions = [
-    trimMax(
-      `Réservez en 2 min votre ${shortLabel.toLowerCase()} à ${priceTTC} € TTC. Créneau 48h & Cerfa inclus.`,
-      90
-    ),
-    trimMax(
-      'Artisan frigoriste RGE basé à Miramas (13). Choix du créneau en direct et paiement Stripe.',
-      90
-    ),
-    trimMax(
-      `Déplacement inclus rayon ${radiusKm} km (${geoCities.slice(0, 3).join(', ')}). Facture officielle.`,
-      90
-    ),
-    trimMax(
-      'Conforme Décret 2020-912. Intervention soignée multimarques Daikin, Mitsubishi, Airzone.',
-      90
-    ),
-  ];
+  const descriptions =
+    serviceId === 'preventive'
+      ? [
+          trimMax(
+            `Entretien clim dès ${priceTTC} € TTC, tarif dégressif dès 2 unités (mural, multi-split, gainable).`,
+            90
+          ),
+          trimMax(
+            'Réservez en ligne selon vos disponibilités. Air G Énergie : votre confort, notre priorité.',
+            90
+          ),
+          trimMax(
+            'Plus de 200 avis 5 étoiles dans les Bouches-du-Rhône. Déplacement inclus & Cerfa officiel.',
+            90
+          ),
+          trimMax(
+            'Frigoriste qualifié multimarques (Daikin, Mitsubishi). Paiement sécurisé & facture TVA.',
+            90
+          ),
+        ]
+      : [
+          trimMax(
+            `Réservez en ligne selon vos disponibilités votre ${shortLabel.toLowerCase()} à ${priceTTC} € TTC.`,
+            90
+          ),
+          trimMax(
+            'Air G Énergie : votre confort, notre priorité. Plus de 200 avis 5 étoiles (13).',
+            90
+          ),
+          trimMax(
+            `Déplacement inclus dans un rayon de ${radiusKm} km. Attestation Cerfa & facture TVA.`,
+            90
+          ),
+          trimMax(
+            'Frigoriste qualifié multimarques (Daikin, Mitsubishi, Airzone). Paiement sécurisé.',
+            90
+          ),
+        ];
 
   return {
     campaignName: `[SEARCH-13] ${shortLabel} (${priceTTC}€) — Basse Saison 2027`,
