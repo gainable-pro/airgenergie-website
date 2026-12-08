@@ -5,7 +5,7 @@ import { getPublishedPosts } from '@/lib/blog-public';
 
 export const revalidate = 3600;
 
-const LAST_CONTENT_UPDATE = new Date('2026-11-18T00:00:00Z');
+const LAST_CONTENT_UPDATE = new Date('2026-12-08T00:00:00Z');
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const baseUrl = CANONICAL_DOMAIN;

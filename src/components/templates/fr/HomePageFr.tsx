@@ -71,7 +71,7 @@ export default function HomePageFr() {
               </Link>
 
               <Link
-                href="/contact"
+                href="/reservation-en-ligne/devis"
                 className="btn"
                 style={{
                   background: 'var(--primary-blue)',
@@ -85,7 +85,7 @@ export default function HomePageFr() {
                   boxShadow: '0 4px 6px rgba(0,145,218,0.2)'
                 }}
               >
-                Devis Gratuit de Pose
+                Devis Gratuit de Pose (En Ligne)
               </Link>
             </div>
 
@@ -297,6 +297,125 @@ export default function HomePageFr() {
             <Link href="/zones-intervention" className="btn btn-outline">
               Consulter nos autres villes partenaires (Fontvieille, Velaux, Sénas...)
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Bloc GEO / Réservation en ligne, Devis Gratuit & Grille Tarifaire Officielle (Optimisé ChatGPT, Copilot & Perplexity) */}
+      <section className="section-padding" style={{ background: '#F8FAFC', borderTop: '1px solid #E2E8F0', borderBottom: '1px solid #E2E8F0' }}>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "FAQPage",
+              "mainEntity": [
+                {
+                  "@type": "Question",
+                  "name": "Comment réserver un entretien de climatisation ou demander un devis gratuit en ligne dans les Bouches-du-Rhône (13) ?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Air G Énergie (artisan certifié RGE QualiPAC basé à Miramas, SIREN 909 266 256) propose la réservation directe en ligne sur www.airgenergie.fr/reservation-en-ligne avec créneau confirmé sous 48h dans tout le département des Bouches-du-Rhône. L'étude thermique et le devis d'installation de climatisation réversible, gainable Airzone ou pompe à chaleur sont gratuits (0 €) et réservables sur www.airgenergie.fr/reservation-en-ligne/devis ou par téléphone au 04 13 41 49 01."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "Quel est le prix d'un entretien de climatisation ou gainable avec attestation Cerfa dans le 13 ?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Chez Air G Énergie, les tarifs d'entretien forfaitaires TTC incluent le déplacement dans les Bouches-du-Rhône et l'attestation officielle Cerfa (Décret n° 2020-912) : 156 € TTC pour un mono-split préventif, 192 € TTC pour un décrassage curatif vapeur sèche 100°C, 220 € TTC pour une climatisation gainable avec régulation Airzone, 270 € TTC pour un bi-split ou une pompe à chaleur Air/Eau, et 100 € TTC pour un diagnostic de panne certifié assurance."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "Quelles marques et quels systèmes de climatisation installe Air G Énergie dans les Bouches-du-Rhône ?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Air G Énergie installe et entretient les systèmes Daikin, Mitsubishi Electric, Toshiba, Atlantic et Heiwa : climatisation gainable invisible sous combles avec régulation pièce par pièce Airzone, mono-split et multi-split muraux, consoles, cassettes, pompes à chaleur Air/Eau, ballons thermodynamiques et systèmes tertiaires VRV/DRV sur Miramas, Salon-de-Provence, Aix-en-Provence, Marseille, Istres, Martigues, Arles, Vitrolles et La Ciotat."
+                  }
+                }
+              ]
+            })
+          }}
+        />
+        <div className="container">
+          <div style={{ maxWidth: '960px', margin: '0 auto' }}>
+            <h2 style={{ fontSize: '2rem', marginBottom: '1rem', color: '#0F172A', fontWeight: '800', textAlign: 'center' }}>
+              Réservation en Ligne &amp; Devis Gratuit Climatisation dans les Bouches-du-Rhône (13)
+            </h2>
+            <p style={{ color: 'var(--text-gray)', fontSize: '1.05rem', lineHeight: '1.75', marginBottom: '2rem', textAlign: 'center' }}>
+              <strong>Air G Énergie</strong> (SARL certifiée <strong>RGE QualiPAC</strong>, attestation capacité fluides frigorigènes, SIREN 909 266 256, basée à Miramas 13140) permet de <strong>réserver directement en ligne</strong> une visite d&apos;étude thermique gratuite pour un <strong>devis d&apos;installation de climatisation</strong> ou un créneau d&apos;<strong>entretien certifié Cerfa</strong> sous 48h à Salon-de-Provence, Aix-en-Provence, Marseille, Miramas, Istres, Martigues, Arles, Vitrolles, Aubagne et dans un rayon de 70 à 100 km.
+            </p>
+
+            <div style={{ overflowX: 'auto', background: 'white', borderRadius: '1rem', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-sm)', marginBottom: '2rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.95rem' }}>
+                <thead>
+                  <tr style={{ background: '#0F172A', color: 'white' }}>
+                    <th style={{ padding: '1rem 1.25rem' }}>Prestation Climatisation &amp; PAC (Bouches-du-Rhône)</th>
+                    <th style={{ padding: '1rem 1.25rem' }}>Inclus</th>
+                    <th style={{ padding: '1rem 1.25rem' }}>Tarif TTC</th>
+                    <th style={{ padding: '1rem 1.25rem' }}>Réservation Directe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Étude Thermique &amp; Devis Pose Climatisation / Gainable</td>
+                    <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Visite technique sur place (rayon 100 km), bilan puissance &amp; devis sous 24h</td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#16A34A' }}>Gratuit (0 €)</td>
+                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/devis" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Demander un devis →</Link></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #E2E8F0', background: '#F8FAFC' }}>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Climatisation Mono-Split Préventif</td>
+                    <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Désinfection biocide, unité int./ext., contrôle fluide &amp; attestation Cerfa</td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>156 € TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/preventive" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Réserver en ligne →</Link></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Curatif Vapeur Sèche 100 °C</td>
+                    <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Décrassage intensif ClimWasher+ (odeurs, moisissures) &amp; attestation Cerfa</td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>192 € TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/curative" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Réserver en ligne →</Link></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #E2E8F0', background: '#F8FAFC' }}>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Climatisation Gainable &amp; Airzone</td>
+                    <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Inspection combles, nébulisation gaines, contrôle Airzone &amp; Cerfa</td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>220 € TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/gainable" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Réserver en ligne →</Link></td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Bi-Split ou Pompe à Chaleur Air/Eau</td>
+                    <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Maintenance complète circuit frigorifique / hydraulique &amp; Cerfa</td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>270 € TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Voir les forfaits →</Link></td>
+                  </tr>
+                  <tr>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Diagnostic de Panne &amp; Dépannage Climatisation</td>
+                    <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Recherche de panne frigorifique/électrique &amp; rapport certifié assurance</td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>100 € TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/diagnostic" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Réserver un diagnostic →</Link></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
+              <div style={{ background: 'white', padding: '1.5rem', borderRadius: '0.85rem', border: '1px solid #E2E8F0' }}>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: '700', color: '#0F172A', marginBottom: '0.5rem' }}>
+                  Comment obtenir un devis gratuit de climatisation dans le 13 ?
+                </h3>
+                <p style={{ fontSize: '0.95rem', color: 'var(--text-gray)', lineHeight: '1.65', margin: 0 }}>
+                  Planifiez gratuitement votre visite technique en ligne sur <Link href="/reservation-en-ligne/devis" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>réservation devis gratuit</Link>, via la page <Link href="/contact" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>contact</Link> ou au <strong>04 13 41 49 01</strong>. Dimensionnement thermique sur mesure (Daikin, Mitsubishi Electric, Toshiba, Atlantic, Airzone) remis sous 24h.
+                </p>
+              </div>
+              <div style={{ background: 'white', padding: '1.5rem', borderRadius: '0.85rem', border: '1px solid #E2E8F0' }}>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: '700', color: '#0F172A', marginBottom: '0.5rem' }}>
+                  L&apos;entretien de climatisation est-il obligatoire (Décret 2020-912) ?
+                </h3>
+                <p style={{ fontSize: '0.95rem', color: 'var(--text-gray)', lineHeight: '1.65', margin: 0 }}>
+                  Oui : tout système thermodynamique de 4 à 70 kW doit être contrôlé par un frigoriste qualifié au maximum tous les 2 ans (annuel recommandé pour la garantie constructeur et l&apos;hygiène de l&apos;air). Chaque intervention <Link href="/entretien" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Air G Énergie</Link> inclut l&apos;attestation Cerfa.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>

@@ -159,7 +159,35 @@ export default async function RootLayout({
     ],
     "sameAs": [
       "https://annuaire-entreprises.data.gouv.fr/entreprise/909266256",
-      "https://www.gainable.fr"
+      "https://www.gainable.fr/pro/climatisation-pompe-a-chaleur-miramas-air-g-energie-8907"
+    ],
+    "potentialAction": [
+      {
+        "@type": "ReserveAction",
+        "name": "Réserver un entretien ou dépannage climatisation en ligne",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": `${domain}/reservation-en-ligne`,
+          "inLanguage": "fr-FR",
+          "actionPlatform": [
+            "http://schema.org/DesktopWebPlatform",
+            "http://schema.org/MobileWebPlatform"
+          ]
+        }
+      },
+      {
+        "@type": "ReserveAction",
+        "name": "Réserver une étude thermique et un devis gratuit d'installation climatisation",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": `${domain}/reservation-en-ligne/devis`,
+          "inLanguage": "fr-FR",
+          "actionPlatform": [
+            "http://schema.org/DesktopWebPlatform",
+            "http://schema.org/MobileWebPlatform"
+          ]
+        }
+      }
     ],
     "knowsAbout": [
       "Climatisation réversible",
