@@ -86,8 +86,10 @@ function buildCampaignProposalConfig(params: {
     preventive: [
       'entretien climatisation',
       'entretien climatisation prix',
-      'révision climatisation réversible 13',
+      'entretien climatisation réversible 13',
       `entretien climatisation ${mainCity.toLowerCase()}`,
+      'entretien climatisation bi split',
+      'entretien climatisation tri split',
       'attestation entretien climatisation cerfa',
     ],
     curative: [

@@ -96,12 +96,12 @@ function GoogleAdsContent() {
   const [copiedUri, setCopiedUri] = useState<boolean>(false);
   const [syncingLive, setSyncingLive] = useState<boolean>(false);
 
-  // Formulaire Générateur de Campagne en un coup
-  const [selectedService, setSelectedService] = useState<string>('pac-air-eau');
+  // Formulaire Générateur de Campagne en un coup (par défaut sur la locomotive Stripe : Entretien Clim Préventif)
+  const [selectedService, setSelectedService] = useState<string>('preventive');
   const [citiesText, setCitiesText] = useState<string>('Miramas, Salon-de-Provence, Aix-en-Provence, Istres, Martigues');
-  const [radiusKm, setRadiusKm] = useState<number>(50);
-  const [dailyBudget, setDailyBudget] = useState<number>(16);
-  const [maxCpc, setMaxCpc] = useState<number>(2.4);
+  const [radiusKm, setRadiusKm] = useState<number>(45);
+  const [dailyBudget, setDailyBudget] = useState<number>(8);
+  const [maxCpc, setMaxCpc] = useState<number>(2.0);
   const [msg, setMsg] = useState<string | null>(null);
 
   const redirectUri =
