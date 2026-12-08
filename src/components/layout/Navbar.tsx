@@ -22,8 +22,8 @@ export default function Navbar() {
             <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
 
                 {/* Logo */}
-                <Link href="/" style={{ display: 'flex', alignItems: 'center', marginRight: '2rem' }} onClick={closeMenu}>
-                    <Image src="/logo.png" alt="AIR G Energie" width={180} height={50} priority style={{ height: 'auto' }} />
+                <Link href="/" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }} onClick={closeMenu}>
+                    <Image src="/logo.png" alt="AIR G Energie" width={165} height={46} priority style={{ height: 'auto' }} />
                 </Link>
 
                 {/* Desktop Navigation Links */}
@@ -35,18 +35,17 @@ export default function Navbar() {
 
                 {/* CTA Buttons (Desktop) */}
                 <div className={styles.ctaGroup}>
-                    <a href="tel:0413414901" className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <Phone size={18} />
+                    <a href="tel:0413414901" className={`btn btn-secondary ${styles.navCta}`}>
+                        <Phone size={15} />
                         <span className={styles.hideOnMobile}>04 13 41 49 01</span>
                     </a>
                     <Link
                         href="/reservation-en-ligne"
-                        className={`btn ${styles.btnPulse}`}
-                        style={{ display: 'flex', alignItems: 'center', textAlign: 'center' }}
+                        className={`btn ${styles.btnPulse} ${styles.navCta}`}
                     >
-                        Réserver votre entretien
+                        Réserver un entretien
                     </Link>
-                    <Link href="/contact" className="btn btn-primary">
+                    <Link href="/contact" className={`btn btn-primary ${styles.navCta}`}>
                         Devis Gratuit
                     </Link>
                 </div>

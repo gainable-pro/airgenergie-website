@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
+import { Cookie } from 'lucide-react';
 import {
   captureAndGetAttribution,
   getStoredConsent,
@@ -126,9 +127,13 @@ export default function ConsentAndTracking() {
             fontWeight: 600,
             cursor: 'pointer',
             backdropFilter: 'blur(6px)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
           }}
         >
-          🍪 Cookies
+          <Cookie size={13} />
+          <span>Cookies</span>
         </button>
       )}
 

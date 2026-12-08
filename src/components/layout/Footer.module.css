@@ -1,16 +1,15 @@
 .footer {
     background-color: #0F172A;
-    /* Darker than primary-blue */
     color: #E2E8F0;
-    padding-top: 4rem;
-    margin-top: 4rem;
+    padding-top: 2.75rem;
+    margin-top: 0;
 }
 
 .footerGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 3rem;
-    padding-bottom: 3rem;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 2.25rem;
+    padding-bottom: 2.25rem;
 }
 
 .colTitle {
@@ -25,13 +24,14 @@
     position: absolute;
     left: 0;
     bottom: -0.5rem;
-    width: 40px;
+    width: 36px;
     height: 2px;
-    background-color: var(--accent-orange);
+    background-color: var(--primary-blue);
 }
 
 .description {
-    color: var(--text-gray);
+    color: #94A3B8;
+    line-height: 1.65;
     margin-bottom: 1.5rem;
 }
 
@@ -49,7 +49,8 @@
 }
 
 .icon {
-    color: var(--accent-orange);
+    color: #38BDF8;
+    flex-shrink: 0;
 }
 
 .linkList {
@@ -67,8 +68,8 @@
 }
 
 .linkList a:hover {
-    color: var(--accent-orange);
-    padding-left: 5px;
+    color: #38BDF8;
+    padding-left: 4px;
 }
 
 .hoursList {
@@ -92,13 +93,14 @@
     padding: 1.5rem 0;
     text-align: center;
     font-size: 0.875rem;
-    color: var(--text-gray);
+    color: #94A3B8;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 @media (max-width: 768px) {
     .footer {
-        padding-top: 2rem;
-        margin-top: 2rem;
+        padding-top: 3rem;
+        margin-top: 0;
     }
 
     .footerGrid {
@@ -124,6 +126,6 @@
 
     .linkList a:hover {
         padding-left: 0;
-        color: var(--accent-orange);
+        color: #38BDF8;
     }
 }

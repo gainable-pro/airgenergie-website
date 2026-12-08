@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Phone, CheckCircle, Clock, Award, MapPin, Calendar } from 'lucide-react';
+import { Phone, CheckCircle, Clock, Award, MapPin, Calendar, ShieldCheck, FileCheck2 } from 'lucide-react';
 import PartnersCarousel from '@/components/ui/PartnersCarousel';
 import GoogleReviewsCarousel from '@/components/ui/GoogleReviewsCarousel';
 
@@ -9,64 +9,68 @@ export default function HomePageFr() {
   return (
     <div>
       {/* Hero Content Section - High SEO impact */}
-      <section style={{ padding: '4rem 0 2rem 0', background: 'white' }}>
+      <section style={{ padding: '2.5rem 0 1.75rem 0', background: 'white' }}>
         <div className="container" style={{ textAlign: 'center' }}>
-          <div style={{ maxWidth: '850px', margin: '0 auto' }}>
+          <div style={{ maxWidth: '880px', margin: '0 auto' }}>
             <span style={{
-              fontSize: '0.85rem',
+              fontSize: '0.78rem',
               fontWeight: '700',
               textTransform: 'uppercase',
-              letterSpacing: '0.05em',
+              letterSpacing: '0.08em',
               color: 'var(--primary-blue)',
               background: 'rgba(0,145,218,0.08)',
-              padding: '0.4rem 1rem',
+              padding: '0.35rem 0.9rem',
               borderRadius: '2rem',
               display: 'inline-block',
-              marginBottom: '1rem'
+              marginBottom: '0.85rem'
             }}>
               Chauffage & Climatisation Réversible
             </span>
 
             <h1 style={{
-              fontSize: 'clamp(2rem, 5vw, 3.2rem)',
+              fontSize: 'clamp(1.9rem, 4.2vw, 2.85rem)',
               fontWeight: '800',
-              marginBottom: '1.5rem',
+              marginBottom: '0.9rem',
               lineHeight: '1.15',
               color: '#0F172A',
-              letterSpacing: '-0.03em'
+              letterSpacing: '-0.025em'
             }}>
-              Artisan Climatisation & Pompe à Chaleur — Bouches-du-Rhône (Rayon 70 km)
+              Artisan Climatisation &amp; Pompe à Chaleur — Bouches-du-Rhône (Rayon 70&nbsp;km)
             </h1>
 
             <p style={{
-              fontSize: '1.25rem',
-              marginBottom: '2.5rem',
+              fontSize: '1.08rem',
+              marginBottom: '1.5rem',
               color: 'var(--text-gray)',
-              fontWeight: '500',
-              lineHeight: '1.6'
+              fontWeight: '400',
+              lineHeight: '1.6',
+              maxWidth: '760px',
+              marginLeft: 'auto',
+              marginRight: 'auto'
             }}>
               Installation de <strong>climatisation réversible</strong>, pose de <strong>climatisation gainable</strong> invisible et contrats d&apos;<strong>entretien</strong> ou <strong>dépannage</strong> rapide de climatisation en villa dans toutes les Bouches-du-Rhône.
             </p>
 
             {/* CTA Buttons */}
-            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginBottom: '2.5rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.85rem', justifyContent: 'center', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
               <Link
                 href="/reservation-en-ligne"
                 className="btn"
                 style={{
-                  background: '#48BB78',
+                  background: '#16A34A',
                   color: 'white',
-                  fontSize: '1.15rem',
-                  padding: '1rem 2rem',
-                  display: 'flex',
+                  fontSize: '1rem',
+                  padding: '0.8rem 1.5rem',
+                  display: 'inline-flex',
                   alignItems: 'center',
+                  justifyContent: 'center',
                   gap: '0.5rem',
-                  boxShadow: '0 4px 6px rgba(72,187,120,0.2)',
+                  boxShadow: '0 4px 10px rgba(22,163,74,0.2)',
                   borderRadius: '0.5rem',
                   fontWeight: '600'
                 }}
               >
-                <Calendar size={20} />
+                <Calendar size={18} />
                 Réserver un Entretien en Ligne
               </Link>
 
@@ -76,13 +80,15 @@ export default function HomePageFr() {
                 style={{
                   background: 'var(--primary-blue)',
                   color: 'white',
-                  fontSize: '1.15rem',
-                  padding: '1rem 2rem',
+                  fontSize: '1rem',
+                  padding: '0.8rem 1.5rem',
                   borderRadius: '0.5rem',
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
+                  justifyContent: 'center',
                   gap: '0.5rem',
-                  boxShadow: '0 4px 6px rgba(0,145,218,0.2)'
+                  boxShadow: '0 4px 10px rgba(0,145,218,0.2)',
+                  fontWeight: '600'
                 }}
               >
                 Devis Gratuit de Pose (En Ligne)
@@ -90,13 +96,13 @@ export default function HomePageFr() {
             </div>
 
             {/* Trust Indicators */}
-            <div style={{ display: 'flex', gap: '2rem', justifyContent: 'center', color: 'var(--text-gray)', fontSize: '0.95rem', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <CheckCircle size={18} style={{ color: 'var(--primary-blue)' }} />
+            <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'center', color: 'var(--text-gray)', fontSize: '0.9rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <CheckCircle size={16} style={{ color: 'var(--primary-blue)', flexShrink: 0 }} />
                 <span>Devis et Étude sous 24h</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Award size={18} style={{ color: 'var(--primary-blue)' }} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Award size={16} style={{ color: 'var(--primary-blue)', flexShrink: 0 }} />
                 <span>Garantie Décennale &amp; Artisan Certifié RGE QualiPAC</span>
               </div>
             </div>
@@ -109,31 +115,32 @@ export default function HomePageFr() {
         position: 'relative',
         width: '100%',
         background: '#F8FAFC',
-        paddingBottom: '4rem'
+        padding: '1.75rem 0 2.5rem 0',
+        borderTop: '1px solid #E2E8F0'
       }}>
-        {/* Video container - Constrained width */}
-        <div className="container" style={{
-          maxWidth: '1200px',
-          margin: '0 auto',
-          position: 'relative',
-          lineHeight: 0,
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
-          borderRadius: '1rem',
-          overflow: 'hidden'
-        }}>
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            style={{
-              width: '100%',
-              height: 'auto',
-              display: 'block',
-            }}
-          >
-            <source src="/videos/hero.mp4" type="video/mp4" />
-          </video>
+        <div className="container">
+          <div style={{
+            position: 'relative',
+            lineHeight: 0,
+            boxShadow: '0 12px 30px -8px rgba(15, 23, 42, 0.14)',
+            borderRadius: '1rem',
+            overflow: 'hidden',
+            border: '1px solid #E2E8F0'
+          }}>
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              style={{
+                width: '100%',
+                height: 'auto',
+                display: 'block',
+              }}
+            >
+              <source src="/videos/hero.mp4" type="video/mp4" />
+            </video>
+          </div>
         </div>
       </section>
 
@@ -143,12 +150,12 @@ export default function HomePageFr() {
       {/* High Quality Content Section - .FR Specific */}
       <section className="section-padding" style={{ background: 'white' }}>
         <div className="container">
-          <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-            <h2 style={{ fontSize: '2.2rem', marginBottom: '1.5rem', color: '#0F172A', fontWeight: '800', textAlign: 'center' }}>
+          <div style={{ maxWidth: '920px', margin: '0 auto' }}>
+            <h2 style={{ fontSize: 'clamp(1.75rem, 3vw, 2.2rem)', marginBottom: '2rem', color: '#0F172A', fontWeight: '800', textAlign: 'center', lineHeight: '1.2' }}>
               Votre Confort Thermique par un Artisan Frigoriste Certifié RGE
             </h2>
 
-            <div style={{ fontSize: '1.1rem', lineHeight: '1.8', color: 'var(--text-gray)' }}>
+            <div style={{ fontSize: '1.05rem', lineHeight: '1.8', color: 'var(--text-gray)' }}>
               <p style={{ marginBottom: '1.5rem' }}>
                 Chez <strong>Air G Énergie</strong> (SARL basée à Miramas, 13140), nous faisons de la qualité d&apos;installation et de la maintenance notre marque de fabrique. Que ce soit pour équiper une villa neuve, rénover un appartement ou entretenir un parc professionnel, nos solutions de <strong>climatisation réversible</strong> et de <strong>pompe à chaleur</strong> s&apos;adaptent aux exigences thermiques des Bouches-du-Rhône.
               </p>
@@ -158,28 +165,37 @@ export default function HomePageFr() {
               </p>
 
               <div style={{
-                background: 'linear-gradient(135deg, #0091DA 0%, #006BA6 100%)',
-                padding: '2.5rem',
-                borderRadius: '1.25rem',
-                color: 'white',
-                margin: '2.5rem 0',
-                boxShadow: '0 10px 20px rgba(0,107,166,0.15)'
+                background: '#F8FAFC',
+                padding: '1.5rem 1.75rem',
+                borderRadius: '0.85rem',
+                border: '1px solid #E2E8F0',
+                borderLeft: '4px solid var(--primary-blue)',
+                margin: '1.5rem 0'
               }}>
-                <h3 style={{ color: 'white', marginBottom: '1.5rem', fontSize: '1.4rem', fontWeight: '700' }}>
-                  Nos Points Forts en Climatisation Résidentielle :
+                <h3 style={{ color: '#0F172A', marginBottom: '1rem', fontSize: '1.2rem', fontWeight: '700' }}>
+                  Nos Points Forts en Climatisation Résidentielle
                 </h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem' }}>
                   <div>
-                    <strong style={{ fontSize: '1.1rem', display: 'block', marginBottom: '0.25rem' }}>📍 Ancrage Local</strong>
-                    <span style={{ fontSize: '0.95rem', opacity: 0.9 }}>Basés à Miramas, nous couvrons Salon, Istres, Grans et les Bouches-du-Rhône avec rapidité.</span>
+                    <strong style={{ fontSize: '1.02rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#0F172A', marginBottom: '0.4rem' }}>
+                      <MapPin size={18} style={{ color: 'var(--primary-blue)', flexShrink: 0 }} />
+                      Ancrage Local
+                    </strong>
+                    <span style={{ fontSize: '0.94rem', color: '#475569', lineHeight: 1.6, display: 'block' }}>Basés à Miramas, nous couvrons Salon, Istres, Grans et les Bouches-du-Rhône avec rapidité.</span>
                   </div>
                   <div>
-                    <strong style={{ fontSize: '1.1rem', display: 'block', marginBottom: '0.25rem' }}>🛡️ Garantie Décennale</strong>
-                    <span style={{ fontSize: '0.95rem', opacity: 0.9 }}>Toutes nos installations de systèmes aérothermiques sont garanties 10 ans.</span>
+                    <strong style={{ fontSize: '1.02rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#0F172A', marginBottom: '0.4rem' }}>
+                      <ShieldCheck size={18} style={{ color: 'var(--primary-blue)', flexShrink: 0 }} />
+                      Garantie Décennale
+                    </strong>
+                    <span style={{ fontSize: '0.94rem', color: '#475569', lineHeight: 1.6, display: 'block' }}>Toutes nos installations de systèmes aérothermiques sont garanties 10 ans.</span>
                   </div>
                   <div>
-                    <strong style={{ fontSize: '1.1rem', display: 'block', marginBottom: '0.25rem' }}>⚙️ Devis Transparent</strong>
-                    <span style={{ fontSize: '0.95rem', opacity: 0.9 }}>Pas de surcoût, diagnostic honnête et tarifs d&apos;entretien forfaitaires affichés à l&apos;avance.</span>
+                    <strong style={{ fontSize: '1.02rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#0F172A', marginBottom: '0.4rem' }}>
+                      <FileCheck2 size={18} style={{ color: 'var(--primary-blue)', flexShrink: 0 }} />
+                      Devis Transparent
+                    </strong>
+                    <span style={{ fontSize: '0.94rem', color: '#475569', lineHeight: 1.6, display: 'block' }}>Pas de surcoût, diagnostic honnête et tarifs d&apos;entretien forfaitaires affichés à l&apos;avance.</span>
                   </div>
                 </div>
               </div>
@@ -198,14 +214,14 @@ export default function HomePageFr() {
       {/* Services Grid Section */}
       <section className="section-padding" style={{ backgroundColor: '#F8FAFC' }}>
         <div className="container">
-          <h2 style={{ textAlign: 'center', fontSize: '2.2rem', marginBottom: '1rem', color: '#0F172A', fontWeight: '800' }}>
+          <h2 style={{ textAlign: 'center', fontSize: '2rem', marginBottom: '0.6rem', color: '#0F172A', fontWeight: '800' }}>
             Nos Domaines d&apos;Expertise
           </h2>
-          <p style={{ textAlign: 'center', color: 'var(--text-gray)', maxWidth: '600px', margin: '0 auto 3rem', fontSize: '1.05rem' }}>
+          <p style={{ textAlign: 'center', color: 'var(--text-gray)', maxWidth: '600px', margin: '0 auto 2rem', fontSize: '1rem' }}>
             Des prestations de qualité réalisées dans le respect des normes en vigueur et du confort de votre habitation.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
             {/* Climatisation */}
             <div style={{ background: 'white', padding: '2rem', borderRadius: '1rem', boxShadow: 'var(--shadow-sm)', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
@@ -225,11 +241,11 @@ export default function HomePageFr() {
             {/* Gainable */}
             <div style={{ background: 'white', padding: '2rem', borderRadius: '1rem', boxShadow: 'var(--shadow-md)', border: '2px solid var(--primary-blue)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
-                <span style={{ background: 'var(--primary-blue)', color: 'white', padding: '0.2rem 0.8rem', borderRadius: '1rem', display: 'inline-block', marginBottom: '1rem', fontSize: '0.8rem', fontWeight: '700' }}>
-                  Tendance
-                </span>
                 <div style={{ position: 'relative', height: '180px', marginBottom: '1.5rem', borderRadius: '0.5rem', overflow: 'hidden' }}>
                   <Image src="/images/gainable-vents.png" alt="Climatisation gainable installée" fill style={{ objectFit: 'cover' }} />
+                  <span style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 2, background: 'var(--primary-blue)', color: 'white', padding: '0.25rem 0.75rem', borderRadius: '999px', fontSize: '0.75rem', fontWeight: '700', boxShadow: '0 2px 6px rgba(15,23,42,0.18)' }}>
+                    Tendance
+                  </span>
                 </div>
                 <h3 style={{ fontSize: '1.35rem', marginBottom: '0.75rem', color: '#0F172A', fontWeight: '700' }}>Climatisation Gainable</h3>
                 <p style={{ color: 'var(--text-gray)', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1.5rem' }}>
@@ -263,15 +279,15 @@ export default function HomePageFr() {
       {/* Service Area / Zones */}
       <section className="section-padding" style={{ background: 'white' }}>
         <div className="container">
-          <div style={{ maxWidth: '900px', margin: '0 auto', textAlign: 'center' }}>
-            <h2 style={{ fontSize: '2.2rem', marginBottom: '1rem', color: '#0F172A', fontWeight: '800' }}>
+          <div style={{ maxWidth: '960px', margin: '0 auto', textAlign: 'center' }}>
+            <h2 style={{ fontSize: 'clamp(1.75rem, 3vw, 2.2rem)', marginBottom: '0.85rem', color: '#0F172A', fontWeight: '800' }}>
               Zone d&apos;intervention de nos techniciens
             </h2>
-            <p style={{ color: 'var(--text-gray)', fontSize: '1.05rem', lineHeight: '1.7', marginBottom: '3rem' }}>
+            <p style={{ color: 'var(--text-gray)', fontSize: '1rem', lineHeight: '1.65', marginBottom: '1.75rem' }}>
               Installés à <strong>Miramas</strong>, nous nous déplaçons rapidement dans toutes les communes des Bouches-du-Rhône :
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem', marginBottom: '3rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
               <div style={{ background: '#F8FAFC', padding: '1.5rem', borderRadius: '0.75rem', border: '1px solid #E2E8F0' }}>
                 <MapPin size={24} style={{ color: 'var(--primary-blue)', marginBottom: '0.5rem' }} />
                 <h4 style={{ margin: '0 0 0.25rem', fontSize: '1.1rem', color: '#0F172A' }}>Miramas</h4>
@@ -361,38 +377,38 @@ export default function HomePageFr() {
                   <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
                     <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Étude Thermique &amp; Devis Pose Climatisation / Gainable</td>
                     <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Visite technique sur place (rayon 100 km), bilan puissance &amp; devis sous 24h</td>
-                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#16A34A' }}>Gratuit (0 €)</td>
-                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/devis" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Demander un devis →</Link></td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#16A34A', whiteSpace: 'nowrap' }}>Gratuit (0&nbsp;€)</td>
+                    <td style={{ padding: '0.9rem 1.25rem', whiteSpace: 'nowrap' }}><Link href="/reservation-en-ligne/devis" style={{ color: 'var(--primary-blue)', fontWeight: '600', whiteSpace: 'nowrap' }}>Demander un devis →</Link></td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #E2E8F0', background: '#F8FAFC' }}>
                     <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Climatisation Mono-Split Préventif</td>
                     <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Désinfection biocide, unité int./ext., contrôle fluide &amp; attestation Cerfa</td>
-                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>156 € TTC</td>
-                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/preventive" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Réserver en ligne →</Link></td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A', whiteSpace: 'nowrap' }}>156&nbsp;€&nbsp;TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem', whiteSpace: 'nowrap' }}><Link href="/reservation-en-ligne/preventive" style={{ color: 'var(--primary-blue)', fontWeight: '600', whiteSpace: 'nowrap' }}>Réserver en ligne →</Link></td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
-                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Curatif Vapeur Sèche 100 °C</td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Curatif Vapeur Sèche 100&nbsp;°C</td>
                     <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Décrassage intensif ClimWasher+ (odeurs, moisissures) &amp; attestation Cerfa</td>
-                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>192 € TTC</td>
-                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/curative" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Réserver en ligne →</Link></td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A', whiteSpace: 'nowrap' }}>192&nbsp;€&nbsp;TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem', whiteSpace: 'nowrap' }}><Link href="/reservation-en-ligne/curative" style={{ color: 'var(--primary-blue)', fontWeight: '600', whiteSpace: 'nowrap' }}>Réserver en ligne →</Link></td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #E2E8F0', background: '#F8FAFC' }}>
                     <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Climatisation Gainable &amp; Airzone</td>
                     <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Inspection combles, nébulisation gaines, contrôle Airzone &amp; Cerfa</td>
-                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>220 € TTC</td>
-                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/gainable" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Réserver en ligne →</Link></td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A', whiteSpace: 'nowrap' }}>220&nbsp;€&nbsp;TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem', whiteSpace: 'nowrap' }}><Link href="/reservation-en-ligne/gainable" style={{ color: 'var(--primary-blue)', fontWeight: '600', whiteSpace: 'nowrap' }}>Réserver en ligne →</Link></td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
                     <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Bi-Split ou Pompe à Chaleur Air/Eau</td>
                     <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Maintenance complète circuit frigorifique / hydraulique &amp; Cerfa</td>
-                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>270 € TTC</td>
-                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Voir les forfaits →</Link></td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A', whiteSpace: 'nowrap' }}>270&nbsp;€&nbsp;TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem', whiteSpace: 'nowrap' }}><Link href="/reservation-en-ligne" style={{ color: 'var(--primary-blue)', fontWeight: '600', whiteSpace: 'nowrap' }}>Voir les forfaits →</Link></td>
                   </tr>
                   <tr>
                     <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Diagnostic de Panne &amp; Dépannage Climatisation</td>
                     <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Recherche de panne frigorifique/électrique &amp; rapport certifié assurance</td>
-                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>100 € TTC</td>
-                    <td style={{ padding: '0.9rem 1.25rem' }}><Link href="/reservation-en-ligne/diagnostic" style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Réserver un diagnostic →</Link></td>
+                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A', whiteSpace: 'nowrap' }}>100&nbsp;€&nbsp;TTC</td>
+                    <td style={{ padding: '0.9rem 1.25rem', whiteSpace: 'nowrap' }}><Link href="/reservation-en-ligne/diagnostic" style={{ color: 'var(--primary-blue)', fontWeight: '600', whiteSpace: 'nowrap' }}>Réserver un diagnostic →</Link></td>
                   </tr>
                 </tbody>
               </table>

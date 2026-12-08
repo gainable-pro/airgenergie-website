@@ -164,7 +164,13 @@ p {
 
 
 .section-padding {
-  padding: 4rem 0;
+  padding: 2.75rem 0;
+}
+
+@media (max-width: 768px) {
+  .section-padding {
+    padding: 2rem 0;
+  }
 }
 
 .text-center {

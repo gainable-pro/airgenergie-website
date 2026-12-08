@@ -4,27 +4,25 @@
     position: sticky;
     top: 0;
     z-index: 1000;
-    padding: 1rem 0;
+    padding: 0.75rem 0;
     box-shadow: var(--shadow-sm);
 }
 
 .navLinks {
     display: flex;
-    gap: 3rem;
-    /* Increased gap between links */
+    gap: 1.75rem;
     align-items: center;
-    margin-left: 2rem;
-    /* Explicit spacing from logo */
+    margin: 0 1.25rem;
     flex-grow: 1;
-    /* Allow it to take space if needed */
     justify-content: center;
-    /* Center links in the available space */
 }
 
 .navLinks a {
     color: var(--text-dark);
     text-decoration: none;
     font-weight: 500;
+    font-size: 0.94rem;
+    white-space: nowrap;
     transition: color 0.2s;
 }
 
@@ -34,9 +32,20 @@
 
 .ctaGroup {
     display: flex;
-    gap: 1.5rem;
-    /* Increased from 1rem */
+    gap: 0.65rem;
     align-items: center;
+    flex-shrink: 0;
+}
+
+.navCta {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+    padding: 0.6rem 1rem !important;
+    font-size: 0.875rem !important;
+    line-height: 1.2;
 }
 
 /* Mobile Menu Base Styles */
@@ -60,7 +69,7 @@
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
-    border-bottom: 2px solid var(--accent-orange);
+    border-bottom: 2px solid var(--primary-blue);
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
     transform: translateY(-150%);
     transition: transform 0.3s ease-in-out;
@@ -92,7 +101,7 @@
     font-weight: bold;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
     .navLinks {
         display: none;
     }
@@ -115,30 +124,15 @@
 }
 
 .btnPulse {
-    animation: pulse-blue 2.5s infinite ease-in-out;
     background-color: white;
     color: var(--primary-blue);
-    border: 2px solid var(--primary-blue);
+    border: 1.5px solid var(--primary-blue);
     font-weight: 600;
-    transition: all 0.3s ease;
+    transition: all 0.2s ease;
 }
 
 .btnPulse:hover {
     background-color: var(--primary-blue);
     color: white;
-    transform: scale(1.05);
-    box-shadow: 0 4px 12px rgba(0, 145, 218, 0.2);
-}
-
-@keyframes pulse-blue {
-    0% {
-        box-shadow: 0 0 0 0 rgba(0, 145, 218, 0.4);
-    }
-    50% {
-        box-shadow: 0 0 0 8px rgba(0, 145, 218, 0);
-        border-color: #00B4D8; /* Subtle color shift */
-    }
-    100% {
-        box-shadow: 0 0 0 0 rgba(0, 145, 218, 0);
-    }
+    box-shadow: 0 4px 12px rgba(0, 145, 218, 0.18);
 }

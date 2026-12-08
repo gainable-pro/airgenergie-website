@@ -154,7 +154,7 @@ export default function PartnersCarousel() {
   return (
     <section 
       style={{ 
-        padding: '3.5rem 0', 
+        padding: '2.5rem 0', 
         background: '#FFFFFF', 
         borderTop: '1px solid #E2E8F0', 
         borderBottom: '1px solid #E2E8F0',
@@ -162,9 +162,9 @@ export default function PartnersCarousel() {
         overflow: 'hidden'
       }}
     >
-      <div className="container" style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 1.5rem' }}>
+      <div className="container">
         {/* Section Header */}
-        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+        <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
           <h2 
             style={{ 
               fontSize: 'clamp(1.6rem, 3.5vw, 2.2rem)', 
@@ -265,34 +265,22 @@ export default function PartnersCarousel() {
                   e.currentTarget.style.boxShadow = '0 2px 6px -1px rgba(0,0,0,0.04)';
                 }}
               >
-                <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '0.25rem' }}>
                   <img
                     src={partner.logoImg}
                     alt={partner.name}
-                    width={165}
-                    height={52}
+                    width={150}
+                    height={46}
                     loading="lazy"
                     decoding="async"
                     style={{
-                      maxHeight: '52px',
-                      maxWidth: '165px',
-                      objectFit: 'contain',
-                      filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.05))'
+                      width: 'auto',
+                      height: 'auto',
+                      maxHeight: '46px',
+                      maxWidth: '150px',
+                      objectFit: 'contain'
                     }}
                   />
-                </div>
-
-                <div 
-                  style={{ 
-                    position: 'absolute', 
-                    top: '8px', 
-                    right: '8px', 
-                    opacity: 0.5,
-                    transition: 'opacity 0.2s ease',
-                    color: '#0091DA'
-                  }}
-                >
-                  <ExternalLink size={12} />
                 </div>
               </a>
             ))}
