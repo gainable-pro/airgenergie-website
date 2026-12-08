@@ -440,6 +440,49 @@ function GoogleAdsContent() {
                     const res = await fetch('/api/admin/google-ads', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'fix_sitelinks_and_negatives' }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) {
+                      setMsg(`❌ ${json.error || 'Erreur correction liens'}`);
+                    } else {
+                      const r = json.report || {};
+                      const warn = r.warnings?.length ? ` • Notes: ${r.warnings.join(' | ')}` : '';
+                      setMsg(
+                        `✅ Liens corrigés ! ${(r.removedCustomerSitelinks || 0) + (r.removedCampaignSitelinks || 0)} ancien(s) lien(s) gainable.fr supprimé(s) • ${r.createdAirgSitelinks || 0}/4 liens airgenergie.fr ajoutés • ${r.addedNegatives || 0} exclusions produit ajoutées${warn}`
+                      );
+                    }
+                  } finally {
+                    setSyncingLive(false);
+                  }
+                }}
+                style={{
+                  padding: '0.6rem 1rem',
+                  borderRadius: '0.6rem',
+                  border: 'none',
+                  background: '#EA580C',
+                  color: '#FFF',
+                  fontWeight: 800,
+                  fontSize: '0.83rem',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                }}
+              >
+                🔧 Corriger liens gainable.fr → airgenergie.fr
+              </button>
+
+              <button
+                type="button"
+                disabled={syncingLive}
+                onClick={async () => {
+                  setSyncingLive(true);
+                  setMsg(null);
+                  try {
+                    const res = await fetch('/api/admin/google-ads', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ action: 'setup_conversions_and_assets' }),
                     });
                     const json = await res.json();

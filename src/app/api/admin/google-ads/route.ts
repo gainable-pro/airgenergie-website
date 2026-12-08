@@ -1281,5 +1281,256 @@ export async function POST(request: NextRequest) {
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true, report }), ctx);
   }
 
+  // 7. Supprimer tous les anciens liens annexes gainable.fr + ajouter 4 liens annexes airgenergie.fr + 2 exclusions négatives
+  if (body.action === 'fix_sitelinks_and_negatives') {
+    const adsAuth = await getGoogleAdsAccessContext(ctx.db);
+    if (!adsAuth) {
+      return NextResponse.json({ error: 'Compte Google Ads non connecté.' }, { status: 400 });
+    }
+
+    const headers = {
+      Authorization: `Bearer ${adsAuth.accessToken}`,
+      'Content-Type': 'application/json',
+      'x-goog-user-project': adsAuth.projectId,
+    };
+
+    const report = {
+      removedCustomerSitelinks: 0,
+      removedCampaignSitelinks: 0,
+      createdAirgSitelinks: 0,
+      addedNegatives: 0,
+      warnings: [] as string[],
+    };
+
+    // A. Trouver et supprimer tous les liens annexes niveau COMPTE pointant vers gainable.fr (ou hors airgenergie.fr)
+    try {
+      const custRes = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:searchStream`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            query: `
+              SELECT
+                customer_asset.resource_name,
+                customer_asset.status,
+                asset.final_urls,
+                asset.sitelink_asset.link_text
+              FROM customer_asset
+              WHERE customer_asset.field_type = 'SITELINK'
+                AND customer_asset.status != 'REMOVED'
+            `,
+          }),
+        }
+      );
+
+      if (custRes.ok) {
+        const batches = await custRes.json();
+        const removeOps: Array<Record<string, unknown>> = [];
+        for (const batch of Array.isArray(batches) ? batches : []) {
+          for (const row of batch.results || []) {
+            const urls: string[] = row.asset?.finalUrls || [];
+            const isBad = urls.some((u) => !u.toLowerCase().includes('airgenergie.fr'));
+            if (isBad && row.customerAsset?.resourceName) {
+              removeOps.push({ remove: row.customerAsset.resourceName });
+            }
+          }
+        }
+        if (removeOps.length > 0) {
+          const delRes = await fetch(
+            `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/customerAssets:mutate`,
+            { method: 'POST', headers, body: JSON.stringify({ operations: removeOps }) }
+          );
+          if (delRes.ok) {
+            report.removedCustomerSitelinks = removeOps.length;
+          } else {
+            report.warnings.push(`Suppression liens compte : ${extractGoogleAdsError(await delRes.text())}`);
+          }
+        }
+      }
+    } catch (e) {
+      report.warnings.push(`Audit liens compte : ${e instanceof Error ? e.message : 'erreur'}`);
+    }
+
+    // B. Trouver la campagne active (ou dernière campagne poussée)
+    const { data: latestPushed } = await ctx.db
+      .from('am_ads_proposals')
+      .select('google_ads_campaign_id')
+      .eq('api_status', 'PUSHED_TO_ADS_PAUSED')
+      .order('approved_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const targetCampaignRes = latestPushed?.google_ads_campaign_id || `customers/${adsAuth.customerId}/campaigns/24616223923`;
+
+    // B1. Supprimer les éventuels liens annexes gainable.fr niveau CAMPAGNE
+    try {
+      const campRes = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:searchStream`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            query: `
+              SELECT
+                campaign_asset.resource_name,
+                campaign_asset.status,
+                asset.final_urls
+              FROM campaign_asset
+              WHERE campaign_asset.field_type = 'SITELINK'
+                AND campaign_asset.status != 'REMOVED'
+            `,
+          }),
+        }
+      );
+
+      if (campRes.ok) {
+        const batches = await campRes.json();
+        const removeOps: Array<Record<string, unknown>> = [];
+        for (const batch of Array.isArray(batches) ? batches : []) {
+          for (const row of batch.results || []) {
+            const urls: string[] = row.asset?.finalUrls || [];
+            const isBad = urls.some((u) => !u.toLowerCase().includes('airgenergie.fr'));
+            if (isBad && row.campaignAsset?.resourceName) {
+              removeOps.push({ remove: row.campaignAsset.resourceName });
+            }
+          }
+        }
+        if (removeOps.length > 0) {
+          const delRes = await fetch(
+            `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaignAssets:mutate`,
+            { method: 'POST', headers, body: JSON.stringify({ operations: removeOps }) }
+          );
+          if (delRes.ok) {
+            report.removedCampaignSitelinks = removeOps.length;
+          } else {
+            report.warnings.push(`Suppression liens campagne : ${extractGoogleAdsError(await delRes.text())}`);
+          }
+        }
+      }
+    } catch (e) {
+      report.warnings.push(`Audit liens campagne : ${e instanceof Error ? e.message : 'erreur'}`);
+    }
+
+    // C. Créer et attacher 4 vrais liens annexes Air G Énergie (airgenergie.fr) sur la campagne
+    const airgSitelinks = [
+      {
+        linkText: 'Réserver en Ligne (156 €)',
+        description1: 'Split mural dès 156 € TTC.',
+        description2: 'Choisissez votre créneau en 2 min.',
+        url: 'https://www.airgenergie.fr/reservation-en-ligne/preventive',
+      },
+      {
+        linkText: 'Tarifs Multi-Split',
+        description1: 'Tarif dégressif dès 2 unités.',
+        description2: 'Bi-split 270 € • Tri-split 380 €.',
+        url: 'https://www.airgenergie.fr/reservation-en-ligne/preventive#multi-split',
+      },
+      {
+        linkText: 'Entretien Clim Gainable',
+        description1: 'Forfait gainable & plénum (220 €).',
+        description2: 'Déplacement inclus dans le 13.',
+        url: 'https://www.airgenergie.fr/reservation-en-ligne/preventive#gainable',
+      },
+      {
+        linkText: 'Voir Nos Créneaux Dispos',
+        description1: 'Agenda en direct Lun–Sam 8h30–18h.',
+        description2: 'Paiement sécurisé & Cerfa inclus.',
+        url: 'https://www.airgenergie.fr/reservation-en-ligne/preventive#creneaux',
+      },
+    ];
+
+    for (const sl of airgSitelinks) {
+      try {
+        const assetRes = await fetch(
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/assets:mutate`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              operations: [
+                {
+                  create: {
+                    name: `Sitelink AirGEnergie — ${sl.linkText}`,
+                    finalUrls: [sl.url],
+                    sitelinkAsset: {
+                      linkText: sl.linkText,
+                      description1: sl.description1,
+                      description2: sl.description2,
+                    },
+                  },
+                },
+              ],
+            }),
+          }
+        );
+
+        if (!assetRes.ok) {
+          report.warnings.push(`Sitelink ${sl.linkText} : ${extractGoogleAdsError(await assetRes.text())}`);
+          continue;
+        }
+        const assetJson = await assetRes.json();
+        const assetResName = assetJson.results?.[0]?.resourceName;
+        if (!assetResName) continue;
+
+        const linkRes = await fetch(
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaignAssets:mutate`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              operations: [
+                {
+                  create: {
+                    campaign: targetCampaignRes,
+                    asset: assetResName,
+                    fieldType: 'SITELINK',
+                  },
+                },
+              ],
+            }),
+          }
+        );
+        if (linkRes.ok) {
+          report.createdAirgSitelinks++;
+        } else {
+          report.warnings.push(`Lien ${sl.linkText} : ${extractGoogleAdsError(await linkRes.text())}`);
+        }
+      } catch (e) {
+        report.warnings.push(`Sitelink ${sl.linkText} : ${e instanceof Error ? e.message : 'erreur'}`);
+      }
+    }
+
+    // D. Ajouter les 2 exclusions négatives repérées aujourd'hui ("produit nettoyage", "nettoyeur")
+    const extraNegatives = ['produit nettoyage', 'nettoyeur'];
+    try {
+      const negRes = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaignCriteria:mutate`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            operations: extraNegatives.map((kw) => ({
+              create: {
+                campaign: targetCampaignRes,
+                negative: true,
+                keyword: { text: kw, matchType: 'PHRASE' },
+              },
+            })),
+          }),
+        }
+      );
+      if (negRes.ok) {
+        report.addedNegatives = extraNegatives.length;
+      }
+    } catch {
+      // non bloquant si déjà présents
+    }
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'FIX_SITELINKS_AND_NEGATIVES', 'am_oauth_connections', 'google_ads', report);
+
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, report }), ctx);
+  }
+
   return NextResponse.json({ error: 'Action invalide' }, { status: 400 });
 }
