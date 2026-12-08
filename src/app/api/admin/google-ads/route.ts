@@ -431,6 +431,7 @@ export async function POST(request: NextRequest) {
         metrics.conversions_value
       FROM campaign
       WHERE campaign.status != 'REMOVED'
+        AND campaign.advertising_channel_type = 'SEARCH'
         AND segments.date DURING LAST_30_DAYS
     `;
 
@@ -501,6 +502,8 @@ export async function POST(request: NextRequest) {
                 metrics.conversions_value
               FROM campaign
               WHERE campaign.status != 'REMOVED'
+                AND campaign.advertising_channel_type = 'SEARCH'
+                AND segments.date DURING TODAY
             `,
           }),
         }
