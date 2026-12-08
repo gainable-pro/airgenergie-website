@@ -387,26 +387,72 @@ function GoogleAdsContent() {
           </button>
 
           {isConnected && (
-            <button
-              type="button"
-              onClick={handleSyncLiveCampaigns}
-              disabled={syncingLive}
-              style={{
-                padding: '0.6rem 1rem',
-                borderRadius: '0.6rem',
-                border: '1px solid #CBD5E1',
-                background: '#FFF',
-                color: '#0F172A',
-                fontWeight: 700,
-                fontSize: '0.83rem',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-              }}
-            >
-              <RefreshCw size={15} /> {syncingLive ? 'Synchro...' : 'Synchroniser Google Ads'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleSyncLiveCampaigns}
+                disabled={syncingLive}
+                style={{
+                  padding: '0.6rem 1rem',
+                  borderRadius: '0.6rem',
+                  border: '1px solid #CBD5E1',
+                  background: '#FFF',
+                  color: '#0F172A',
+                  fontWeight: 700,
+                  fontSize: '0.83rem',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                }}
+              >
+                <RefreshCw size={15} /> {syncingLive ? 'Synchro...' : 'Synchroniser Google Ads'}
+              </button>
+
+              <button
+                type="button"
+                disabled={syncingLive}
+                onClick={async () => {
+                  setSyncingLive(true);
+                  setMsg(null);
+                  try {
+                    const res = await fetch('/api/admin/google-ads', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'setup_conversions_and_assets' }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) {
+                      setMsg(`❌ ${json.error || 'Erreur configuration'}`);
+                    } else {
+                      const r = json.report || {};
+                      const warn = r.warnings?.length ? ` • Notes: ${r.warnings.join(' | ')}` : '';
+                      setMsg(
+                        `✅ Terminé ! Marquage auto: ${r.autoTagging} • Conversion Stripe ID: ${r.conversionActionId || 'non créé'} (${r.existingConversionsCount || 0} anciennes détectées) • ${r.imagesAttached || 0}/3 photos ajoutées • Campagne remise en PAUSE: ${r.campaignPaused ? 'Oui' : 'Non'}${warn}`
+                      );
+                      await loadData();
+                    }
+                  } finally {
+                    setSyncingLive(false);
+                  }
+                }}
+                style={{
+                  padding: '0.6rem 1rem',
+                  borderRadius: '0.6rem',
+                  border: 'none',
+                  background: '#0091DA',
+                  color: '#FFF',
+                  fontWeight: 800,
+                  fontSize: '0.83rem',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                }}
+              >
+                ⚡ Configurer Conversion Stripe + Photos (1 clic)
+              </button>
+            </>
           )}
 
           <button

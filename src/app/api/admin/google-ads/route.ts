@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import fs from 'fs';
+import path from 'path';
 import {
   applyRefreshedAdminCookies,
   decryptOAuthToken,
@@ -321,7 +323,7 @@ export async function GET() {
     ctx.db.from('am_ads_proposals').select('*').order('created_at', { ascending: false }),
     ctx.db
       .from('am_oauth_connections')
-      .select('provider, account_identifier, google_project_id, oauth_client_id, status, last_synced_at')
+      .select('provider, account_identifier, google_project_id, oauth_client_id, conversion_action_id, status, last_synced_at')
       .eq('provider', 'google_ads')
       .maybeSingle(),
   ]);
@@ -796,6 +798,274 @@ export async function POST(request: NextRequest) {
     await ctx.db.from('am_ads_proposals').delete().eq('id', body.proposalId);
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'DELETE_ADS_PROPOSAL', 'am_ads_proposals', body.proposalId);
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
+  }
+
+  // 6. Finalisation 1 clic : Marquage auto (gclid) + Action de Conversion Stripe + Photos Entretien 600x600 + Pause sécurité
+  if (body.action === 'setup_conversions_and_assets') {
+    const adsAuth = await getGoogleAdsAccessContext(ctx.db);
+    if (!adsAuth) {
+      return NextResponse.json({ error: 'Compte Google Ads non connecté.' }, { status: 400 });
+    }
+
+    const headers = {
+      Authorization: `Bearer ${adsAuth.accessToken}`,
+      'Content-Type': 'application/json',
+      'x-goog-user-project': adsAuth.projectId,
+    };
+
+    const report: Record<string, unknown> = {
+      autoTagging: 'non tenté',
+      conversionActionId: null as string | null,
+      existingConversionsCount: 0,
+      existingConversions: [] as Array<{ id: string; name: string; type: string; status: string; primary: boolean }>,
+      imagesAttached: 0,
+      campaignPaused: false,
+      warnings: [] as string[],
+    };
+
+    // A. Activer le marquage automatique (gclid) sur le compte client
+    try {
+      const tagRes = await fetch(`https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}:mutate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          operation: {
+            update: {
+              resourceName: `customers/${adsAuth.customerId}`,
+              autoTaggingEnabled: true,
+            },
+            updateMask: 'autoTaggingEnabled',
+          },
+        }),
+      });
+      if (tagRes.ok) {
+        report.autoTagging = 'activé (gclid actif)';
+      } else {
+        (report.warnings as string[]).push(`Marquage auto : ${extractGoogleAdsError(await tagRes.text())}`);
+      }
+    } catch (e) {
+      (report.warnings as string[]).push(`Marquage auto : ${e instanceof Error ? e.message : 'erreur'}`);
+    }
+
+    // B. Lister les conversions existantes + créer "Réservation payée Stripe — Air G Énergie" si absente
+    let stripeConversionId: string | null = null;
+    try {
+      const listRes = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:searchStream`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            query: `
+              SELECT
+                conversion_action.id,
+                conversion_action.name,
+                conversion_action.type,
+                conversion_action.category,
+                conversion_action.status,
+                conversion_action.primary_for_goal
+              FROM conversion_action
+              WHERE conversion_action.status != 'REMOVED'
+            `,
+          }),
+        }
+      );
+
+      if (listRes.ok) {
+        const batches = await listRes.json();
+        const found: Array<{ id: string; name: string; type: string; status: string; primary: boolean }> = [];
+        for (const batch of Array.isArray(batches) ? batches : []) {
+          for (const row of batch.results || []) {
+            const ca = row.conversionAction;
+            if (!ca) continue;
+            found.push({
+              id: String(ca.id || ''),
+              name: String(ca.name || ''),
+              type: String(ca.type || ''),
+              status: String(ca.status || ''),
+              primary: Boolean(ca.primaryForGoal),
+            });
+            if (String(ca.name || '').toLowerCase().includes('stripe')) {
+              stripeConversionId = String(ca.id || '');
+            }
+          }
+        }
+        report.existingConversionsCount = found.length;
+        report.existingConversions = found;
+      }
+
+      if (!stripeConversionId) {
+        const createConvRes = await fetch(
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/conversionActions:mutate`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              operations: [
+                {
+                  create: {
+                    name: 'Réservation payée Stripe — Air G Énergie',
+                    type: 'UPLOAD_CLICKS',
+                    category: 'PURCHASE',
+                    status: 'ENABLED',
+                    primaryForGoal: true,
+                    countingType: 'ONE_PER_CLICK',
+                    clickThroughLookbackWindowDays: 90,
+                    valueSettings: {
+                      defaultValue: 200.6,
+                      defaultCurrencyCode: 'EUR',
+                      alwaysUseDefaultValue: false,
+                    },
+                  },
+                },
+              ],
+            }),
+          }
+        );
+
+        if (createConvRes.ok) {
+          const convJson = await createConvRes.json();
+          const resName: string = convJson.results?.[0]?.resourceName || '';
+          const match = resName.match(/conversionActions\/(\d+)/);
+          stripeConversionId = match ? match[1] : resName;
+        } else {
+          (report.warnings as string[]).push(`Création conversion : ${extractGoogleAdsError(await createConvRes.text())}`);
+        }
+      }
+
+      if (stripeConversionId) {
+        report.conversionActionId = stripeConversionId;
+        await ctx.db
+          .from('am_oauth_connections')
+          .update({ conversion_action_id: stripeConversionId, updated_at: new Date().toISOString() })
+          .eq('provider', 'google_ads');
+      }
+    } catch (e) {
+      (report.warnings as string[]).push(`Conversions : ${e instanceof Error ? e.message : 'erreur'}`);
+    }
+
+    // C. Récupérer la dernière campagne poussée + la verrouiller en PAUSE sécurité + y attacher les 3 photos d'entretien 600x600
+    const { data: latestPushed } = await ctx.db
+      .from('am_ads_proposals')
+      .select('id, google_ads_campaign_id')
+      .eq('api_status', 'PUSHED_TO_ADS_PAUSED')
+      .order('approved_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const targetCampaignRes = body.campaignResourceName || latestPushed?.google_ads_campaign_id || null;
+
+    if (targetCampaignRes) {
+      // C1. S'assurer que la campagne est en PAUSE sécurité (0 € dépensé tant que Maroan n'active pas)
+      try {
+        const pauseRes = await fetch(
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaigns:mutate`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              operations: [
+                {
+                  update: {
+                    resourceName: targetCampaignRes,
+                    status: 'PAUSED',
+                  },
+                  updateMask: 'status',
+                },
+              ],
+            }),
+          }
+        );
+        if (pauseRes.ok) {
+          report.campaignPaused = true;
+        }
+      } catch {
+        // non bloquant
+      }
+
+      // C2. Uploader et attacher les 3 photos carrées 600x600 d'entretien climatisation
+      const adImages = [
+        { file: 'entretien-clim-1.jpg', name: 'Air G Energie — Entretien Clim Preventif 1' },
+        { file: 'entretien-clim-2.jpg', name: 'Air G Energie — Entretien Clim Preventif 2' },
+        { file: 'entretien-clim-3.jpg', name: 'Air G Energie — Nettoyage Split Curatif 3' },
+      ];
+
+      let attachedCount = 0;
+      for (const img of adImages) {
+        try {
+          let imgBuffer: Buffer | null = null;
+          const localPath = path.join(process.cwd(), 'public', 'images', 'ads', img.file);
+          if (fs.existsSync(localPath)) {
+            imgBuffer = fs.readFileSync(localPath);
+          } else {
+            const imgRes = await fetch(`https://www.airgenergie.fr/images/ads/${img.file}`);
+            if (imgRes.ok) imgBuffer = Buffer.from(await imgRes.arrayBuffer());
+          }
+          if (!imgBuffer) continue;
+
+          const assetRes = await fetch(
+            `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/assets:mutate`,
+            {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                operations: [
+                  {
+                    create: {
+                      name: img.name,
+                      type: 'IMAGE',
+                      imageAsset: {
+                        data: imgBuffer.toString('base64'),
+                      },
+                    },
+                  },
+                ],
+              }),
+            }
+          );
+
+          if (!assetRes.ok) {
+            (report.warnings as string[]).push(`Photo ${img.file} : ${extractGoogleAdsError(await assetRes.text())}`);
+            continue;
+          }
+          const assetJson = await assetRes.json();
+          const assetResourceName = assetJson.results?.[0]?.resourceName;
+          if (!assetResourceName) continue;
+
+          const linkRes = await fetch(
+            `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaignAssets:mutate`,
+            {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                operations: [
+                  {
+                    create: {
+                      campaign: targetCampaignRes,
+                      asset: assetResourceName,
+                      fieldType: 'AD_IMAGE',
+                    },
+                  },
+                ],
+              }),
+            }
+          );
+
+          if (linkRes.ok) {
+            attachedCount++;
+          } else {
+            (report.warnings as string[]).push(`Lien photo ${img.file} : ${extractGoogleAdsError(await linkRes.text())}`);
+          }
+        } catch (e) {
+          (report.warnings as string[]).push(`Photo ${img.file} : ${e instanceof Error ? e.message : 'erreur'}`);
+        }
+      }
+      report.imagesAttached = attachedCount;
+    }
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SETUP_GOOGLE_ADS_CONVERSIONS_AND_ASSETS', 'am_oauth_connections', 'google_ads', report);
+
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, report }), ctx);
   }
 
   return NextResponse.json({ error: 'Action invalide' }, { status: 400 });
