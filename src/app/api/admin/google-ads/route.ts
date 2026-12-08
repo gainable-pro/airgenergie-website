@@ -1299,6 +1299,7 @@ export async function POST(request: NextRequest) {
       removedCampaignSitelinks: 0,
       createdAirgSitelinks: 0,
       addedNegatives: 0,
+      replacedImages: 0,
       warnings: [] as string[],
     };
 
@@ -1525,6 +1526,108 @@ export async function POST(request: NextRequest) {
       }
     } catch {
       // non bloquant si déjà présents
+    }
+
+    // E. Remplacer les anciennes photos Google par les vraies photos du catalogue (/images/split-mural.png, ac-unit.png, multi-split.png)
+    try {
+      const oldImgRes = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:searchStream`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            query: `
+              SELECT campaign_asset.resource_name
+              FROM campaign_asset
+              WHERE campaign_asset.field_type = 'AD_IMAGE'
+                AND campaign_asset.status != 'REMOVED'
+            `,
+          }),
+        }
+      );
+      if (oldImgRes.ok) {
+        const imgBatches = await oldImgRes.json();
+        const delImgOps: Array<Record<string, unknown>> = [];
+        for (const batch of Array.isArray(imgBatches) ? imgBatches : []) {
+          for (const row of batch.results || []) {
+            if (row.campaignAsset?.resourceName) {
+              delImgOps.push({ remove: row.campaignAsset.resourceName });
+            }
+          }
+        }
+        if (delImgOps.length > 0) {
+          await fetch(
+            `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaignAssets:mutate`,
+            { method: 'POST', headers, body: JSON.stringify({ operations: delImgOps }) }
+          );
+        }
+      }
+
+      const catalogImages = [
+        { file: 'catalogue-preventif-split.jpg', name: 'Air G Energie Catalogue — Entretien Preventif Split' },
+        { file: 'catalogue-curatif-ac.jpg', name: 'Air G Energie Catalogue — Entretien Curatif Vapeur' },
+        { file: 'catalogue-multi-split.jpg', name: 'Air G Energie Catalogue — Multi-Split' },
+      ];
+
+      for (const img of catalogImages) {
+        let imgBuffer: Buffer | null = null;
+        const localPath = path.join(process.cwd(), 'public', 'images', 'ads', img.file);
+        if (fs.existsSync(localPath)) {
+          imgBuffer = fs.readFileSync(localPath);
+        } else {
+          const r = await fetch(`https://www.airgenergie.fr/images/ads/${img.file}`);
+          if (r.ok) imgBuffer = Buffer.from(await r.arrayBuffer());
+        }
+        if (!imgBuffer) continue;
+
+        const assetRes = await fetch(
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/assets:mutate`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              operations: [
+                {
+                  create: {
+                    name: img.name,
+                    type: 'IMAGE',
+                    imageAsset: { data: imgBuffer.toString('base64') },
+                  },
+                },
+              ],
+            }),
+          }
+        );
+        if (!assetRes.ok) {
+          report.warnings.push(`Photo ${img.file} : ${extractGoogleAdsError(await assetRes.text())}`);
+          continue;
+        }
+        const assetJson = await assetRes.json();
+        const assetResName = assetJson.results?.[0]?.resourceName;
+        if (!assetResName) continue;
+
+        const linkRes = await fetch(
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaignAssets:mutate`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              operations: [
+                {
+                  create: {
+                    campaign: targetCampaignRes,
+                    asset: assetResName,
+                    fieldType: 'AD_IMAGE',
+                  },
+                },
+              ],
+            }),
+          }
+        );
+        if (linkRes.ok) report.replacedImages++;
+      }
+    } catch (e) {
+      report.warnings.push(`Photos catalogue : ${e instanceof Error ? e.message : 'erreur'}`);
     }
 
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'FIX_SITELINKS_AND_NEGATIVES', 'am_oauth_connections', 'google_ads', report);
