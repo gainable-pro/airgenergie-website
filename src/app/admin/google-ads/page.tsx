@@ -151,6 +151,11 @@ function GoogleAdsContent() {
     } else if (searchParams.get('oauth_error')) {
       setMsg(`⚠️ Connexion OAuth interrompue : ${searchParams.get('oauth_error')}`);
     }
+    // Rafraîchissement automatique toutes les 15 minutes (0 token IA, 0 €)
+    const timer = setInterval(() => {
+      load();
+    }, 15 * 60 * 1000);
+    return () => clearInterval(timer);
   }, [searchParams]);
 
   const handleSaveAndAuthorizeOAuth = async (e: React.FormEvent) => {
@@ -649,8 +654,8 @@ function GoogleAdsContent() {
                 ? `✅ Conversion Stripe reliée (ID ${oauth.conversion_action_id}) • Marquage auto gclid actif`
                 : '⚠️ Cliquez sur "Configurer Conversion Stripe + Photos" pour relier Stripe'}
               {oauth.last_synced_at
-                ? ` • Dernière synchro : ${new Date(oauth.last_synced_at).toLocaleString('fr-FR')}`
-                : ''}
+                ? ` • Dernière synchro : ${new Date(oauth.last_synced_at).toLocaleString('fr-FR')} (auto / 15 min)`
+                : ' • Synchro auto toutes les 15 min'}
             </div>
           </div>
         </div>
