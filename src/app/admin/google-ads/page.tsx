@@ -368,17 +368,17 @@ function GoogleAdsContent() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-            Google Ads Manager — Création &amp; Pilotage « en un coup »
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '1.25rem' }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ fontSize: 'clamp(1.22rem, 4.2vw, 1.65rem)', fontWeight: 800, color: '#0F172A', margin: 0, lineHeight: 1.25 }}>
+            Google Ads Manager — Pilotage Live
           </h1>
-          <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0.25rem 0 0 0' }}>
-            Générez et envoyez en 1 clic vos campagnes Search complètes (Annonce RSA + Mots-clés + 27 exclusions) verrouillées en <strong>PAUSE (`status = PAUSED`)</strong>.
+          <p style={{ fontSize: '0.84rem', color: '#64748B', margin: '0.25rem 0 0 0' }}>
+            Suivi temps réel &amp; création en 1 clic verrouillée en <strong>PAUSE</strong>.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', width: '100%' }}>
           <button
             type="button"
             onClick={() => setShowOAuthSetup(!showOAuthSetup)}
@@ -666,7 +666,7 @@ function GoogleAdsContent() {
 
           return (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '0.75rem', marginBottom: '1.1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.6rem', marginBottom: '1rem' }}>
                 {[
                   { label: 'Impressions', value: totalImpr.toLocaleString('fr-FR'), color: '#0F172A' },
                   { label: 'Clics', value: totalClicks.toLocaleString('fr-FR'), color: '#0091DA' },
@@ -675,16 +675,16 @@ function GoogleAdsContent() {
                   { label: 'Coût réel', value: `${totalCost.toFixed(2)} €`, color: '#DC2626' },
                   { label: 'Conversions Stripe', value: `${totalConv} (${totalVal.toFixed(0)} €)`, color: '#059669' },
                 ].map((kpi) => (
-                  <div key={kpi.label} style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.75rem', padding: '0.75rem' }}>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B' }}>{kpi.label}</div>
-                    <div style={{ fontSize: '1.18rem', fontWeight: 900, color: kpi.color, marginTop: '0.2rem' }}>{kpi.value}</div>
+                  <div key={kpi.label} style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.75rem', padding: '0.65rem 0.7rem' }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>{kpi.label}</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 900, color: kpi.color, marginTop: '0.18rem' }}>{kpi.value}</div>
                   </div>
                 ))}
               </div>
 
               {metrics.length > 0 ? (
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '0 -0.25rem', padding: '0 0.25rem' }}>
+                  <table style={{ width: '100%', minWidth: '580px', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#64748B' }}>
                         <th style={{ padding: '0.5rem 0.4rem' }}>Date</th>
