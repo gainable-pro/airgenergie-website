@@ -453,6 +453,50 @@ Notes client : ${formData.notes || 'Aucune'}`;
             </div>
           )}
         </div>
+
+        {/* Bandeau d'aide téléphonique avant réservation (orange propre & traçable) */}
+        <div
+          style={{
+            marginTop: '1rem',
+            background: '#FFF7ED',
+            border: '1px solid #FDBA74',
+            borderRadius: '0.85rem',
+            padding: '0.85rem 1.15rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: '#9A3412', fontSize: '0.88rem', lineHeight: 1.4 }}>
+            <Phone size={17} style={{ color: '#EA580C', flexShrink: 0 }} />
+            <span>
+              <strong>Besoin d&apos;infos avant de réserver ?</strong>{' '}
+              <span style={{ color: '#7C2D12' }}>Un doute sur votre installation ou le forfait ? Appelez-nous (Lun–Sam 8h30–18h).</span>
+            </span>
+          </div>
+          <a
+            href="tel:+33413414901"
+            onClick={() => trackFunnelStep('click_phone', selectedService.id)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              padding: '0.5rem 1rem',
+              borderRadius: '0.6rem',
+              background: '#EA580C',
+              color: '#FFFFFF',
+              fontWeight: 800,
+              fontSize: '0.9rem',
+              textDecoration: 'none',
+              whiteSpace: 'nowrap',
+              boxShadow: '0 2px 6px rgba(234, 88, 12, 0.25)',
+            }}
+          >
+            <Phone size={15} /> 04 13 41 49 01
+          </a>
+        </div>
       </div>
 
       {/* Step Contents */}
