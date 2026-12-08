@@ -1,7 +1,20 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Megaphone, PauseCircle, ShieldAlert, CheckCircle2, XCircle, PlusCircle } from 'lucide-react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import {
+  Megaphone,
+  PauseCircle,
+  ShieldAlert,
+  CheckCircle2,
+  XCircle,
+  PlusCircle,
+  Link2,
+  Download,
+  RefreshCw,
+  Copy,
+  Check,
+} from 'lucide-react';
 
 interface EligibleService {
   service_id: string;
@@ -20,28 +33,81 @@ interface ProposalRow {
   daily_budget_eur: number;
   monthly_budget_cap_eur: number;
   max_cpc_eur: number;
+  ad_groups_json: Array<{ name: string; defaultMaxCpcEur: number }>;
   rsa_ads_json: Array<{ headlines: string[]; descriptions: string[]; finalUrl: string }>;
-  keywords_json: Array<{ matchType: string; text: string }>;
+  keywords_json: Array<{ matchType: string; rawText?: string; text: string }>;
   negative_keywords: string[];
   api_status: string;
   google_ads_campaign_id: string | null;
   created_at: string;
 }
 
-export default function AdminGoogleAdsPage() {
+interface OAuthState {
+  status: string;
+  account_identifier?: string | null;
+  google_project_id?: string | null;
+  oauth_client_id?: string | null;
+  last_synced_at?: string | null;
+}
+
+const STATUS_BADGES_FR: Record<string, { label: string; bg: string; color: string; border: string }> = {
+  PENDING_MANUAL_VALIDATION: {
+    label: '⏳ Brouillon interne — À valider par vous',
+    bg: '#EFF6FF',
+    color: '#1E40AF',
+    border: '#BFDBFE',
+  },
+  APPROVED_PAUSED_ONLY: {
+    label: '🔒 Pré-validée en interne — En attente connexion Google Ads (Non envoyée)',
+    bg: '#FFFBEB',
+    color: '#92400E',
+    border: '#FDE68A',
+  },
+  PUSHED_TO_ADS_PAUSED: {
+    label: '✅ Créée dans votre Google Ads (EN PAUSE — 0 € dépensé)',
+    bg: '#ECFDF5',
+    color: '#065F46',
+    border: '#A7F3D0',
+  },
+  REJECTED: {
+    label: '❌ Écartée',
+    bg: '#FEF2F2',
+    color: '#991B1B',
+    border: '#FECACA',
+  },
+};
+
+function GoogleAdsContent() {
+  const searchParams = useSearchParams();
   const [services, setServices] = useState<EligibleService[]>([]);
   const [proposals, setProposals] = useState<ProposalRow[]>([]);
   const [totalSpent, setTotalSpent] = useState<number>(0);
   const [killSwitch, setKillSwitch] = useState<boolean>(false);
   const [globalCap, setGlobalCap] = useState<number>(2000);
   const [dailyCap, setDailyCap] = useState<number>(25);
+  const [oauth, setOauth] = useState<OAuthState>({ status: 'disconnected', google_project_id: 'airgenergie-calendar' });
 
+  // Formulaire de connexion OAuth 2.0 Google Ads
+  const [showOAuthSetup, setShowOAuthSetup] = useState<boolean>(false);
+  const [customerIdInput, setCustomerIdInput] = useState<string>('');
+  const [projectIdInput, setProjectIdInput] = useState<string>('airgenergie-calendar');
+  const [clientIdInput, setClientIdInput] = useState<string>('');
+  const [clientSecretInput, setClientSecretInput] = useState<string>('');
+  const [copiedUri, setCopiedUri] = useState<boolean>(false);
+  const [syncingLive, setSyncingLive] = useState<boolean>(false);
+
+  // Formulaire Générateur de Campagne en un coup
   const [selectedService, setSelectedService] = useState<string>('pac-air-eau');
   const [citiesText, setCitiesText] = useState<string>('Miramas, Salon-de-Provence, Aix-en-Provence, Istres, Martigues');
   const [radiusKm, setRadiusKm] = useState<number>(50);
   const [dailyBudget, setDailyBudget] = useState<number>(16);
   const [maxCpc, setMaxCpc] = useState<number>(2.4);
   const [msg, setMsg] = useState<string | null>(null);
+
+  const redirectUri =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/api/admin/oauth/google/callback`
+      : 'https://www.airgenergie.fr/api/admin/oauth/google/callback';
 
   const load = async () => {
     const res = await fetch('/api/admin/google-ads');
@@ -53,12 +119,63 @@ export default function AdminGoogleAdsPage() {
       setKillSwitch(Boolean(json.settings?.ads_kill_switch));
       setGlobalCap(Number(json.settings?.ads_global_budget_cap_eur || 2000));
       setDailyCap(Number(json.settings?.ads_daily_budget_cap_eur || 25));
+      if (json.oauthConnection) {
+        setOauth(json.oauthConnection);
+        setCustomerIdInput(json.oauthConnection.account_identifier || json.settings?.google_ads_customer_id || '');
+        setProjectIdInput(json.oauthConnection.google_project_id || 'airgenergie-calendar');
+        setClientIdInput(json.oauthConnection.oauth_client_id || '');
+      }
     }
   };
 
   useEffect(() => {
     load();
-  }, []);
+    if (searchParams.get('oauth') === 'connected') {
+      setMsg('✅ Compte Google Ads connecté avec succès via OAuth 2.0 ! Vous pouvez maintenant envoyer vos campagnes en pause en 1 clic.');
+    } else if (searchParams.get('oauth_error')) {
+      setMsg(`⚠️ Connexion OAuth interrompue : ${searchParams.get('oauth_error')}`);
+    }
+  }, [searchParams]);
+
+  const handleSaveAndAuthorizeOAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    const res = await fetch('/api/admin/google-ads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save_oauth_credentials',
+        customerId: customerIdInput,
+        googleProjectId: projectIdInput,
+        oauthClientId: clientIdInput,
+        oauthClientSecret: clientSecretInput,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      setMsg(`❌ ${json.error}`);
+      return;
+    }
+    window.location.href = '/api/admin/oauth/google/start?provider=google_ads';
+  };
+
+  const handleSyncLiveCampaigns = async () => {
+    setSyncingLive(true);
+    setMsg(null);
+    const res = await fetch('/api/admin/google-ads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'sync_live_campaigns' }),
+    });
+    const json = await res.json();
+    setSyncingLive(false);
+    if (!res.ok) {
+      setMsg(`❌ ${json.error}`);
+      return;
+    }
+    setMsg(`✅ Synchronisation réussie : ${json.syncedRows} lignes de performances récupérées depuis votre compte Google Ads.`);
+    load();
+  };
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,11 +198,12 @@ export default function AdminGoogleAdsPage() {
       setMsg(`❌ ${json.error}`);
       return;
     }
-    setMsg('✅ Configuration complète de campagne Search générée en attente de votre validation manuelle (0 € engagé).');
+    setMsg('✅ Brouillon complet généré (Annonce RSA + Mots-clés Exact/Phrase + 27 exclusions). Vérifiez-le ci-dessous avant validation.');
     load();
   };
 
   const handleApprovePaused = async (proposalId: string) => {
+    setMsg(null);
     const res = await fetch('/api/admin/google-ads', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -96,11 +214,14 @@ export default function AdminGoogleAdsPage() {
       setMsg(`❌ ${json.error}`);
       return;
     }
-    setMsg(
-      json.api_status === 'PUSHED_TO_ADS_PAUSED'
-        ? '✅ Campagne créée sur Google Ads STRICTEMENT EN PAUSE (status = PAUSED).'
-        : '✅ Campagne validée et verrouillée en mode PAUSE (prête pour push API dès OAuth Google Ads actif).'
-    );
+    if (json.api_status === 'PUSHED_TO_ADS_PAUSED') {
+      setMsg('✅ Campagne complète envoyée et créée EN PAUSE dans votre compte Google Ads (Budget + Groupe + Annonce RSA + Mots-clés + 27 exclusions — 0 € engagé) !');
+    } else if (!json.oauthConnected) {
+      setMsg('🔒 Campagne pré-validée en interne. Connectez votre compte Google Ads ci-dessus pour l’envoyer réellement chez Google en 1 clic (ou téléchargez le CSV Google Ads Editor).');
+      setShowOAuthSetup(true);
+    } else {
+      setMsg(`⚠️ Pré-validée en interne, mais l’API Google Ads a retourné : ${json.apiErrorDetail}`);
+    }
     load();
   };
 
@@ -122,39 +243,301 @@ export default function AdminGoogleAdsPage() {
     load();
   };
 
+  // Export CSV standard compatible Google Ads Editor (Import 1 clic en Pause)
+  const downloadGoogleAdsEditorCsv = (p: ProposalRow) => {
+    const adGroupName = p.ad_groups_json?.[0]?.name || 'AG1 Search 13';
+    const rsa = p.rsa_ads_json?.[0] || { headlines: [], descriptions: [], finalUrl: p.target_url };
+    const esc = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+    const headers = [
+      'Campaign',
+      'Campaign Status',
+      'Campaign Type',
+      'Budget',
+      'Ad Group',
+      'Ad Group Status',
+      'Max CPC',
+      'Keyword',
+      'Criterion Type',
+      'Ad Type',
+      'Final URL',
+      'Headline 1',
+      'Headline 2',
+      'Headline 3',
+      'Headline 4',
+      'Headline 5',
+      'Headline 6',
+      'Description 1',
+      'Description 2',
+    ];
+
+    const lines: string[] = [headers.join(',')];
+
+    // Ligne Annonce RSA
+    lines.push(
+      [
+        esc(p.campaign_name),
+        esc('Paused'),
+        esc('Search'),
+        esc(p.daily_budget_eur),
+        esc(adGroupName),
+        esc('Paused'),
+        esc(p.max_cpc_eur),
+        esc(''),
+        esc(''),
+        esc('Responsive search ad'),
+        esc(rsa.finalUrl || p.target_url),
+        esc(rsa.headlines[0] || ''),
+        esc(rsa.headlines[1] || ''),
+        esc(rsa.headlines[2] || ''),
+        esc(rsa.headlines[3] || ''),
+        esc(rsa.headlines[4] || ''),
+        esc(rsa.headlines[5] || ''),
+        esc(rsa.descriptions[0] || ''),
+        esc(rsa.descriptions[1] || ''),
+      ].join(',')
+    );
+
+    // Lignes Mots-clés positifs
+    for (const kw of p.keywords_json || []) {
+      const cleanKw = (kw.rawText || kw.text).replace(/^[\["]|[\]"]$/g, '');
+      lines.push(
+        [
+          esc(p.campaign_name),
+          esc('Paused'),
+          esc('Search'),
+          esc(p.daily_budget_eur),
+          esc(adGroupName),
+          esc('Paused'),
+          esc(p.max_cpc_eur),
+          esc(cleanKw),
+          esc(kw.matchType === 'EXACT' ? 'Exact' : 'Phrase'),
+          esc(''),
+          esc(''),
+          '', '', '', '', '', '', '', '',
+        ].join(',')
+      );
+    }
+
+    // Lignes Exclusions négatives
+    for (const neg of p.negative_keywords || []) {
+      lines.push(
+        [
+          esc(p.campaign_name),
+          esc('Paused'),
+          esc('Search'),
+          esc(p.daily_budget_eur),
+          esc(''),
+          esc(''),
+          esc(''),
+          esc(neg),
+          esc('Campaign Negative Phrase'),
+          esc(''),
+          esc(''),
+          '', '', '', '', '', '', '', '',
+        ].join(',')
+      );
+    }
+
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `GoogleAds-Paused-${p.service_id}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const isConnected = oauth.status === 'connected';
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
         <div>
           <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-            Google Ads Manager — Campagnes Search Réservation Directe
+            Google Ads Manager — Création &amp; Pilotage « en un coup »
           </h1>
           <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0.25rem 0 0 0' }}>
-            Création forcée en <strong>PAUSE (`status = PAUSED`)</strong> avec tarifs réels `STRIPE_CATALOG`, mots-clés Exact/Expression, exclusions J0 et double validation manuelle.
+            Générez et envoyez en 1 clic vos campagnes Search complètes (Annonce RSA + Mots-clés + 27 exclusions) verrouillées en <strong>PAUSE (`status = PAUSED`)</strong>.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={toggleKillSwitch}
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setShowOAuthSetup(!showOAuthSetup)}
+            style={{
+              padding: '0.6rem 1rem',
+              borderRadius: '0.6rem',
+              border: isConnected ? '1px solid #A7F3D0' : '1.5px solid #0091DA',
+              background: isConnected ? '#ECFDF5' : '#0091DA',
+              color: isConnected ? '#065F46' : '#FFF',
+              fontWeight: 800,
+              fontSize: '0.83rem',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+            }}
+          >
+            <Link2 size={16} />
+            {isConnected
+              ? `🟢 Google Ads Connecté (${oauth.account_identifier})`
+              : '🔌 Connecter mon compte Google Ads (OAuth 2.0)'}
+          </button>
+
+          {isConnected && (
+            <button
+              type="button"
+              onClick={handleSyncLiveCampaigns}
+              disabled={syncingLive}
+              style={{
+                padding: '0.6rem 1rem',
+                borderRadius: '0.6rem',
+                border: '1px solid #CBD5E1',
+                background: '#FFF',
+                color: '#0F172A',
+                fontWeight: 700,
+                fontSize: '0.83rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              <RefreshCw size={15} /> {syncingLive ? 'Synchro...' : 'Synchroniser Google Ads'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleKillSwitch}
+            style={{
+              padding: '0.6rem 1rem',
+              borderRadius: '0.6rem',
+              border: 'none',
+              background: killSwitch ? '#059669' : '#DC2626',
+              color: '#FFF',
+              fontWeight: 800,
+              fontSize: '0.83rem',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+            }}
+          >
+            <ShieldAlert size={16} />
+            {killSwitch ? 'Kill-Switch ACTIF' : 'Kill-Switch Urgence'}
+          </button>
+        </div>
+      </div>
+
+      {/* PANNEAU DE CONNEXION OAUTH 2.0 OFFICIEL GOOGLE ADS */}
+      {(showOAuthSetup || !isConnected) && (
+        <form
+          onSubmit={handleSaveAndAuthorizeOAuth}
           style={{
-            padding: '0.6rem 1.05rem',
-            borderRadius: '0.6rem',
-            border: 'none',
-            background: killSwitch ? '#059669' : '#DC2626',
-            color: '#FFF',
-            fontWeight: 800,
-            fontSize: '0.83rem',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.45rem',
+            background: '#FFFFFF',
+            border: '2px solid #0091DA',
+            borderRadius: '1rem',
+            padding: '1.35rem',
+            marginBottom: '1.5rem',
           }}
         >
-          <ShieldAlert size={16} />
-          {killSwitch ? 'Kill-Switch ACTIF (Réactiver le module)' : 'Arrêt d’urgence Ads (Kill-Switch)'}
-        </button>
-      </div>
+          <div style={{ fontWeight: 800, fontSize: '1.02rem', color: '#0F172A', marginBottom: '0.4rem' }}>
+            🔌 Connexion officielle OAuth 2.0 à votre compte Google Ads (Stockage chiffré AES-256-GCM)
+          </div>
+          <p style={{ fontSize: '0.82rem', color: '#475569', margin: '0 0 0.85rem 0', lineHeight: 1.5 }}>
+            1. Dans votre projet Google Cloud existant (<strong>`airgenergie-calendar`</strong>), activez <em>Google Ads API</em> puis créez un <strong>ID client OAuth 2.0 (Application Web)</strong> avec cette URI de redirection exacte :
+          </p>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '0.6rem', padding: '0.55rem 0.85rem', marginBottom: '1rem' }}>
+            <code style={{ flex: 1, fontSize: '0.8rem', fontWeight: 700, color: '#0C4A6E', wordBreak: 'break-all' }}>
+              {redirectUri}
+            </code>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(redirectUri);
+                setCopiedUri(true);
+                setTimeout(() => setCopiedUri(false), 2000);
+              }}
+              style={{ padding: '0.35rem 0.7rem', borderRadius: '0.45rem', border: 'none', background: '#0091DA', color: '#FFF', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+            >
+              {copiedUri ? <Check size={13} /> : <Copy size={13} />} {copiedUri ? 'Copié' : 'Copier URI'}
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
+                N° Client Google Ads (10 chiffres) *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Ex: 123-456-7890"
+                value={customerIdInput}
+                onChange={(e) => setCustomerIdInput(e.target.value)}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1', fontSize: '0.86rem' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
+                ID Projet Google Cloud *
+              </label>
+              <input
+                type="text"
+                required
+                value={projectIdInput}
+                onChange={(e) => setProjectIdInput(e.target.value)}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1', fontSize: '0.86rem' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
+                Client ID OAuth 2.0 *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="...apps.googleusercontent.com"
+                value={clientIdInput}
+                onChange={(e) => setClientIdInput(e.target.value)}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1', fontSize: '0.86rem' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: '0.25rem' }}>
+                Client Secret OAuth 2.0 *
+              </label>
+              <input
+                type="password"
+                placeholder="GOCSPX-..."
+                value={clientSecretInput}
+                onChange={(e) => setClientSecretInput(e.target.value)}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1', fontSize: '0.86rem' }}
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            style={{
+              padding: '0.65rem 1.25rem',
+              borderRadius: '0.6rem',
+              border: 'none',
+              background: '#059669',
+              color: '#FFF',
+              fontWeight: 800,
+              fontSize: '0.86rem',
+              cursor: 'pointer',
+            }}
+          >
+            Enregistrer &amp; Autoriser mon compte Google Ads →
+          </button>
+        </form>
+      )}
 
       {/* Garde-fou Budgétaire 2 000 € */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
@@ -190,7 +573,7 @@ export default function AdminGoogleAdsPage() {
         style={{ background: '#FFF', border: '1.5px solid #BAE6FD', borderRadius: '1rem', padding: '1.4rem', marginBottom: '2rem' }}
       >
         <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0F172A', margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <PlusCircle size={19} color="#0091DA" /> Générer une configuration complète de campagne Search (en Pause)
+          <PlusCircle size={19} color="#0091DA" /> Préparer une campagne Search complète « en un coup »
         </h2>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
@@ -279,112 +662,141 @@ export default function AdminGoogleAdsPage() {
             gap: '0.5rem',
           }}
         >
-          <Megaphone size={16} /> Préparer la campagne Search (Brouillon à valider)
+          <Megaphone size={16} /> Générer le brouillon complet (12 titres + 4 descriptions + mots-clés + exclusions)
         </button>
       </form>
 
       {/* FILE D'ATTENTE DE VALIDATION DES CAMPAGNES */}
       <h3 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0F172A', marginBottom: '0.85rem' }}>
-        Campagnes Générées &amp; Statut de Validation ({proposals.length})
+        Campagnes Générées &amp; Statut Réel ({proposals.length})
       </h3>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        {proposals.length === 0 ? (
-          <div style={{ background: '#FFF', border: '1px solid #E2E8F0', borderRadius: '1rem', padding: '2rem', textAlign: 'center', color: '#64748B' }}>
-            Aucune proposition de campagne générée pour le moment. Utilisez le configurateur ci-dessus pour préparer votre première campagne Hiver 2027 en pause.
-          </div>
-        ) : (
-          proposals.map((p) => {
-            const rsa = p.rsa_ads_json?.[0];
-            return (
-              <div key={p.id} style={{ background: '#FFF', border: '1px solid #E2E8F0', borderRadius: '1rem', padding: '1.35rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0F172A' }}>{p.campaign_name}</div>
-                    <div style={{ fontSize: '0.82rem', color: '#006BA6', fontWeight: 600 }}>
-                      Destination : {p.target_url} • Budget : {p.daily_budget_eur} €/j (CPC max {p.max_cpc_eur} €) • Rayon {p.geo_radius_km} km
-                    </div>
+        {proposals.map((p) => {
+          const rsa = p.rsa_ads_json?.[0];
+          const st = STATUS_BADGES_FR[p.api_status] || STATUS_BADGES_FR.PENDING_MANUAL_VALIDATION;
+          return (
+            <div key={p.id} style={{ background: '#FFF', border: '1px solid #E2E8F0', borderRadius: '1rem', padding: '1.35rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0F172A' }}>{p.campaign_name}</div>
+                  <div style={{ fontSize: '0.82rem', color: '#006BA6', fontWeight: 600 }}>
+                    Destination : {p.target_url} • Budget : {p.daily_budget_eur} €/j (CPC max {p.max_cpc_eur} €) • Rayon {p.geo_radius_km} km
                   </div>
-                  <span
+                </div>
+                <span
+                  style={{
+                    padding: '0.28rem 0.75rem',
+                    borderRadius: '999px',
+                    fontSize: '0.75rem',
+                    fontWeight: 800,
+                    background: st.bg,
+                    color: st.color,
+                    border: `1px solid ${st.border}`,
+                  }}
+                >
+                  {st.label}
+                </span>
+              </div>
+
+              {rsa && (
+                <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.75rem', padding: '0.9rem', marginBottom: '0.9rem', fontSize: '0.82rem' }}>
+                  <div style={{ fontWeight: 700, color: '#1E40AF', marginBottom: '0.3rem' }}>
+                    Aperçu Annonce RSA : {rsa.headlines.slice(0, 3).join(' | ')}
+                  </div>
+                  <div style={{ color: '#047857', fontSize: '0.75rem', marginBottom: '0.3rem' }}>{rsa.finalUrl}</div>
+                  <div style={{ color: '#334155' }}>{rsa.descriptions.slice(0, 2).join(' ')}</div>
+                </div>
+              )}
+
+              <div style={{ fontSize: '0.79rem', color: '#475569', marginBottom: '0.5rem' }}>
+                <strong>Mots-clés ({p.keywords_json.length}) :</strong>{' '}
+                {p.keywords_json.slice(0, 10).map((k) => k.text).join(' • ')}
+              </div>
+              <div style={{ fontSize: '0.77rem', color: '#DC2626', marginBottom: '1rem' }}>
+                <strong>Exclusions négatives ({p.negative_keywords.length}) :</strong>{' '}
+                {p.negative_keywords.slice(0, 16).join(', ')}...
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                {p.api_status !== 'PUSHED_TO_ADS_PAUSED' && p.api_status !== 'REJECTED' && (
+                  <button
+                    type="button"
+                    onClick={() => handleApprovePaused(p.id)}
                     style={{
-                      padding: '0.25rem 0.7rem',
-                      borderRadius: '999px',
-                      fontSize: '0.74rem',
-                      fontWeight: 800,
-                      background: p.api_status === 'REJECTED' ? '#FEF2F2' : '#FFFBEB',
-                      color: p.api_status === 'REJECTED' ? '#991B1B' : '#92400E',
-                      border: '1px solid #FDE68A',
+                      padding: '0.55rem 1rem',
+                      borderRadius: '0.5rem',
+                      border: 'none',
+                      background: '#059669',
+                      color: '#FFF',
+                      fontWeight: 700,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
                     }}
                   >
-                    {p.api_status}
-                  </span>
-                </div>
-
-                {rsa && (
-                  <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.75rem', padding: '0.9rem', marginBottom: '0.9rem', fontSize: '0.82rem' }}>
-                    <div style={{ fontWeight: 700, color: '#1E40AF', marginBottom: '0.3rem' }}>
-                      Aperçu Annonce RSA : {rsa.headlines.slice(0, 3).join(' | ')}
-                    </div>
-                    <div style={{ color: '#047857', fontSize: '0.75rem', marginBottom: '0.3rem' }}>{rsa.finalUrl}</div>
-                    <div style={{ color: '#334155' }}>{rsa.descriptions.slice(0, 2).join(' ')}</div>
-                  </div>
+                    <CheckCircle2 size={15} />
+                    {isConnected
+                      ? 'Envoyer toute la campagne sur Google Ads (EN PAUSE)'
+                      : 'Pré-valider / Envoyer vers Google Ads (EN PAUSE)'}
+                  </button>
                 )}
 
-                <div style={{ fontSize: '0.79rem', color: '#475569', marginBottom: '0.5rem' }}>
-                  <strong>Mots-clés ({p.keywords_json.length}) :</strong>{' '}
-                  {p.keywords_json.slice(0, 8).map((k) => k.text).join(' • ')}
-                </div>
-                <div style={{ fontSize: '0.77rem', color: '#DC2626', marginBottom: '1rem' }}>
-                  <strong>Exclusions négatives ({p.negative_keywords.length}) :</strong>{' '}
-                  {p.negative_keywords.slice(0, 14).join(', ')}...
-                </div>
+                <button
+                  type="button"
+                  onClick={() => downloadGoogleAdsEditorCsv(p)}
+                  style={{
+                    padding: '0.55rem 1rem',
+                    borderRadius: '0.5rem',
+                    border: '1px solid #CBD5E1',
+                    background: '#FFF',
+                    color: '#0F172A',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                  }}
+                >
+                  <Download size={15} /> Télécharger CSV Google Ads Editor (Import 1 clic)
+                </button>
 
                 {p.api_status === 'PENDING_MANUAL_VALIDATION' && (
-                  <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={() => handleApprovePaused(p.id)}
-                      style={{
-                        padding: '0.55rem 1rem',
-                        borderRadius: '0.5rem',
-                        border: 'none',
-                        background: '#059669',
-                        color: '#FFF',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                      }}
-                    >
-                      <CheckCircle2 size={15} /> Valider la création EN PAUSE uniquement
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleReject(p.id)}
-                      style={{
-                        padding: '0.55rem 1rem',
-                        borderRadius: '0.5rem',
-                        border: '1px solid #FECACA',
-                        background: '#FEF2F2',
-                        color: '#991B1B',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                      }}
-                    >
-                      <XCircle size={15} /> Rejeter
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleReject(p.id)}
+                    style={{
+                      padding: '0.55rem 1rem',
+                      borderRadius: '0.5rem',
+                      border: '1px solid #FECACA',
+                      background: '#FEF2F2',
+                      color: '#991B1B',
+                      fontWeight: 700,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                    }}
+                  >
+                    <XCircle size={15} /> Écarter
+                  </button>
                 )}
               </div>
-            );
-          })
-        )}
+            </div>
+          );
+        })}
       </div>
     </div>
+  );
+}
+
+export default function AdminGoogleAdsPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: '2rem', color: '#64748B' }}>Chargement Google Ads Manager...</div>}>
+      <GoogleAdsContent />
+    </Suspense>
   );
 }

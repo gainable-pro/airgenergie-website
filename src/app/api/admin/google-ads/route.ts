@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   applyRefreshedAdminCookies,
   decryptOAuthToken,
+  encryptOAuthToken,
   logAdminAudit,
   verifyAdminRequest,
 } from '@/lib/admin-auth';
@@ -36,6 +37,25 @@ const DEFAULT_NEGATIVE_KEYWORDS = [
   'notice pdf',
 ];
 
+const CLEAN_SHORT_LABELS: Record<string, string> = {
+  'pac-air-eau': 'Entretien PAC Air/Eau',
+  preventive: 'Entretien Clim Split',
+  curative: 'Clim Curatif Vapeur',
+  'double-split': 'Entretien Clim Bi-Split',
+  'tri-split': 'Entretien Clim Tri-Split',
+  gainable: 'Entretien Clim Gainable',
+  'curative-gainable': 'Gainable Curatif Vapeur',
+  console: 'Entretien Clim Console',
+  'curative-console': 'Console Curatif Vapeur',
+  cassette: 'Entretien Clim Cassette',
+  'curative-cassette': 'Cassette Curatif Vapeur',
+  thermodynamique: 'Ballon Thermodynamique',
+  'entretien-vmc': 'Entretien Annuel VMC',
+  'reprogrammation-thermostat': 'Thermostat & Airzone',
+  diagnostic: 'Diagnostic Panne Clim',
+  vrv: 'Maintenance VRV / DRV',
+};
+
 function trimMax(str: string, maxLen: number): string {
   return str.length <= maxLen ? str : str.slice(0, maxLen).trim();
 }
@@ -53,6 +73,7 @@ function buildCampaignProposalConfig(params: {
   const { serviceId, catalogName, priceTTC, landingPath, geoCities, radiusKm, dailyBudgetEur, maxCpcEur } = params;
   const mainCity = geoCities[0] || 'Miramas';
   const targetUrl = `https://www.airgenergie.fr${landingPath}`;
+  const shortLabel = CLEAN_SHORT_LABELS[serviceId] || trimMax(catalogName, 22);
 
   const keywordTemplates: Record<string, string[]> = {
     'pac-air-eau': [
@@ -115,20 +136,18 @@ function buildCampaignProposalConfig(params: {
   };
 
   const rawKws = keywordTemplates[serviceId] || [
-    `${catalogName.toLowerCase()}`,
-    `${catalogName.toLowerCase()} bouches du rhône`,
-    `${catalogName.toLowerCase()} ${mainCity.toLowerCase()}`,
+    `${shortLabel.toLowerCase()}`,
+    `${shortLabel.toLowerCase()} bouches du rhône`,
+    `${shortLabel.toLowerCase()} ${mainCity.toLowerCase()}`,
   ];
 
   const keywords = rawKws.flatMap((kw) => [
-    { matchType: 'EXACT', text: `[${kw}]` },
-    { matchType: 'PHRASE', text: `"${kw}"` },
+    { matchType: 'EXACT', rawText: kw, text: `[${kw}]` },
+    { matchType: 'PHRASE', rawText: kw, text: `"${kw}"` },
   ]);
 
-  // 12 titres RSA respectant strictement la limite officielle <= 30 caractères avec tarif réel TTC
-  const shortLabel = trimMax(catalogName.replace('Entretien de ', 'Entretien ').replace('climatisation', 'Clim'), 22);
   const headlines = [
-    trimMax(`${shortLabel}`, 30),
+    trimMax(shortLabel, 30),
     trimMax(`Forfait Réel ${priceTTC} € TTC`, 30),
     trimMax('Réservation Directe en Ligne', 30),
     trimMax('Créneau En Direct Sous 48h', 30),
@@ -142,14 +161,13 @@ function buildCampaignProposalConfig(params: {
     trimMax('Air G Énergie — Bouches-Rhône', 30),
   ];
 
-  // 4 descriptions RSA <= 90 caractères
   const descriptions = [
     trimMax(
       `Réservez en 2 min votre ${shortLabel.toLowerCase()} à ${priceTTC} € TTC. Créneau 48h & Cerfa inclus.`,
       90
     ),
     trimMax(
-      `Artisan frigoriste RGE basé à Miramas (13). Choix du créneau en direct et paiement Stripe.`,
+      'Artisan frigoriste RGE basé à Miramas (13). Choix du créneau en direct et paiement Stripe.',
       90
     ),
     trimMax(
@@ -157,7 +175,7 @@ function buildCampaignProposalConfig(params: {
       90
     ),
     trimMax(
-      `Conforme Décret 2020-912. Intervention soignée multimarques Daikin, Mitsubishi, Airzone.`,
+      'Conforme Décret 2020-912. Intervention soignée multimarques Daikin, Mitsubishi, Airzone.',
       90
     ),
   ];
@@ -165,8 +183,6 @@ function buildCampaignProposalConfig(params: {
   return {
     campaignName: `[SEARCH-13] ${shortLabel} (${priceTTC}€) — Basse Saison 2027`,
     targetUrl,
-    valueTrackSuffix:
-      '{lpurl}?utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={adgroupid}&utm_term={keyword}&device={device}',
     adGroups: [
       {
         name: `AG1 — ${shortLabel} Exact & Phrase`,
@@ -180,10 +196,57 @@ function buildCampaignProposalConfig(params: {
     adSchedule: {
       days: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'],
       hours: '07:30 - 20:30 (Europe/Paris)',
-      locationOption: 'PRESENCE_ONLY (Personnes présentes dans les zones ciblées)',
+      locationOption: 'PRESENCE_ONLY',
       networks: 'Google Search uniquement (Display & Partenaires désactivés)',
     },
     monthlyCapEur: Math.round(dailyBudgetEur * 30.4 * 100) / 100,
+  };
+}
+
+async function getGoogleAdsAccessContext(db: Parameters<typeof logAdminAudit>[0]) {
+  const [{ data: oauth }, { data: settings }] = await Promise.all([
+    db.from('am_oauth_connections').select('*').eq('provider', 'google_ads').maybeSingle(),
+    db.from('am_settings').select('*').eq('id', 1).single(),
+  ]);
+
+  const customerId = String(
+    oauth?.account_identifier || settings?.google_ads_customer_id || process.env.GOOGLE_ADS_CUSTOMER_ID || ''
+  )
+    .replace(/[^0-9]/g, '')
+    .trim();
+
+  const projectId = (oauth?.google_project_id || process.env.GOOGLE_PROJECT_ID || 'airgenergie-calendar').trim();
+  const clientId = (oauth?.oauth_client_id || process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim();
+  const clientSecret = oauth?.encrypted_client_secret
+    ? decryptOAuthToken(oauth.encrypted_client_secret)
+    : (process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim();
+  const refreshToken = oauth?.encrypted_refresh_token
+    ? decryptOAuthToken(oauth.encrypted_refresh_token)
+    : (process.env.GOOGLE_ADS_REFRESH_TOKEN || '').trim();
+
+  if (!customerId || !clientId || !clientSecret || !refreshToken) {
+    return null;
+  }
+
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    }),
+  });
+
+  if (!tokenRes.ok) return null;
+  const tokenJson = await tokenRes.json();
+  if (!tokenJson.access_token) return null;
+
+  return {
+    accessToken: tokenJson.access_token as string,
+    customerId,
+    projectId,
   };
 }
 
@@ -196,13 +259,15 @@ export async function GET() {
     ctx.db.from('am_service_costs').select('*').gt('catalog_price_ttc', 0).order('seasonality_jan_apr_score', { ascending: false }),
     ctx.db.from('am_ads_metrics_daily').select('*').order('metric_date', { ascending: false }).limit(200),
     ctx.db.from('am_ads_proposals').select('*').order('created_at', { ascending: false }),
-    ctx.db.from('am_oauth_connections').select('*').eq('provider', 'google_ads').maybeSingle(),
+    ctx.db
+      .from('am_oauth_connections')
+      .select('provider, account_identifier, google_project_id, oauth_client_id, status, last_synced_at')
+      .eq('provider', 'google_ads')
+      .maybeSingle(),
   ]);
 
   const metrics = metricsRes.data || [];
   const totalSpentEur = Math.round(metrics.reduce((a, m) => a + Number(m.cost_eur || 0), 0) * 100) / 100;
-
-  // Détection automatique des campagnes/jours non rentables (dépense > 35 € avec 0 conversion)
   const unprofitableAlerts = metrics.filter((m) => Number(m.cost_eur) >= 35 && Number(m.conversions) === 0);
 
   const res = NextResponse.json({
@@ -212,7 +277,13 @@ export async function GET() {
     totalSpentEur,
     unprofitableAlerts,
     proposals: proposalsRes.data || [],
-    oauthConnection: oauthRes.data || { status: 'disconnected' },
+    oauthConnection: oauthRes.data || {
+      provider: 'google_ads',
+      google_project_id: 'airgenergie-calendar',
+      oauth_client_id: '',
+      account_identifier: settingsRes.data?.google_ads_customer_id || '',
+      status: 'disconnected',
+    },
   });
   return applyRefreshedAdminCookies(res, ctx);
 }
@@ -224,6 +295,139 @@ export async function POST(request: NextRequest) {
   const body = await request.json();
   const { data: settings } = await ctx.db.from('am_settings').select('*').eq('id', 1).single();
 
+  // 1. Enregistrer les identifiants Client OAuth Google Cloud (chiffrés AES-256-GCM) avant redirection OAuth
+  if (body.action === 'save_oauth_credentials') {
+    const cleanCustomerId = String(body.customerId || '').replace(/[^0-9]/g, '');
+    const projectId = String(body.googleProjectId || 'airgenergie-calendar').trim();
+    const clientId = String(body.oauthClientId || '').trim();
+    const clientSecretPlain = String(body.oauthClientSecret || '').trim();
+
+    if (!cleanCustomerId || cleanCustomerId.length !== 10) {
+      return NextResponse.json(
+        { error: 'Le numéro client Google Ads doit comporter exactement 10 chiffres (ex: 1234567890).' },
+        { status: 400 }
+      );
+    }
+    if (!clientId) {
+      return NextResponse.json({ error: 'Le Client ID OAuth 2.0 est requis.' }, { status: 400 });
+    }
+
+    const { data: existing } = await ctx.db
+      .from('am_oauth_connections')
+      .select('encrypted_client_secret, encrypted_refresh_token, status')
+      .eq('provider', 'google_ads')
+      .maybeSingle();
+
+    const encryptedSecret = clientSecretPlain
+      ? encryptOAuthToken(clientSecretPlain)
+      : existing?.encrypted_client_secret || null;
+
+    if (!encryptedSecret) {
+      return NextResponse.json({ error: 'Le Client Secret OAuth 2.0 est requis.' }, { status: 400 });
+    }
+
+    await ctx.db.from('am_oauth_connections').upsert({
+      provider: 'google_ads',
+      account_identifier: cleanCustomerId,
+      google_project_id: projectId,
+      oauth_client_id: clientId,
+      encrypted_client_secret: encryptedSecret,
+      encrypted_refresh_token: existing?.encrypted_refresh_token || null,
+      status: existing?.encrypted_refresh_token ? 'connected' : 'pending_authorization',
+    });
+
+    await ctx.db.from('am_settings').update({ google_ads_customer_id: cleanCustomerId }).eq('id', 1);
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SAVE_GOOGLE_ADS_OAUTH_CONFIG', 'am_oauth_connections', 'google_ads', {
+      account_identifier: cleanCustomerId,
+      google_project_id: projectId,
+    });
+
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
+  }
+
+  // 2. Synchronisation GAQL en direct des campagnes existantes sur le compte Google Ads
+  if (body.action === 'sync_live_campaigns') {
+    const adsAuth = await getGoogleAdsAccessContext(ctx.db);
+    if (!adsAuth) {
+      return NextResponse.json(
+        { error: 'Compte Google Ads non connecté. Renseignez vos identifiants OAuth ci-dessus puis cliquez sur "Autoriser avec Google".' },
+        { status: 400 }
+      );
+    }
+
+    const gaqlQuery = `
+      SELECT
+        campaign.id,
+        campaign.name,
+        campaign.status,
+        segments.date,
+        metrics.impressions,
+        metrics.clicks,
+        metrics.cost_micros,
+        metrics.conversions,
+        metrics.conversions_value
+      FROM campaign
+      WHERE campaign.status != 'REMOVED'
+        AND segments.date DURING LAST_30_DAYS
+    `;
+
+    const res = await fetch(
+      `https://googleads.googleapis.com/v18/customers/${adsAuth.customerId}/googleAds:searchStream`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${adsAuth.accessToken}`,
+          'Content-Type': 'application/json',
+          'x-goog-user-project': adsAuth.projectId,
+        },
+        body: JSON.stringify({ query: gaqlQuery }),
+      }
+    );
+
+    if (!res.ok) {
+      const txt = await res.text();
+      return NextResponse.json({ error: `Erreur API Google Ads (${res.status}) : ${txt.slice(0, 280)}` }, { status: 400 });
+    }
+
+    const batches = await res.json();
+    let syncedRows = 0;
+    for (const batch of Array.isArray(batches) ? batches : []) {
+      for (const row of batch.results || []) {
+        await ctx.db.from('am_ads_metrics_daily').upsert(
+          {
+            metric_date: row.segments?.date || new Date().toISOString().slice(0, 10),
+            campaign_id: String(row.campaign?.id || 'unknown'),
+            campaign_name: String(row.campaign?.name || 'Campagne Google Ads'),
+            campaign_status: String(row.campaign?.status || 'PAUSED'),
+            impressions: Number(row.metrics?.impressions || 0),
+            clicks: Number(row.metrics?.clicks || 0),
+            cost_eur: Math.round((Number(row.metrics?.costMicros || 0) / 1e6) * 100) / 100,
+            conversions: Number(row.metrics?.conversions || 0),
+            conversion_value_eur: Number(row.metrics?.conversionsValue || 0),
+            device: 'ALL',
+            is_real_api_data: true,
+            synced_at: new Date().toISOString(),
+          },
+          { onConflict: 'metric_date,campaign_id,device' }
+        );
+        syncedRows++;
+      }
+    }
+
+    await ctx.db
+      .from('am_oauth_connections')
+      .update({ last_synced_at: new Date().toISOString() })
+      .eq('provider', 'google_ads');
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SYNC_GOOGLE_ADS_LIVE', 'am_ads_metrics_daily', null, {
+      syncedRows,
+    });
+
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, syncedRows }), ctx);
+  }
+
+  // 3. Kill-Switch d'urgence
   if (body.action === 'toggle_kill_switch') {
     const nextState = Boolean(body.killSwitch);
     await ctx.db
@@ -237,6 +441,7 @@ export async function POST(request: NextRequest) {
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true, ads_kill_switch: nextState }), ctx);
   }
 
+  // 4. Générer un brouillon complet de campagne Search en 1 clic
   if (body.action === 'generate_proposal') {
     const { serviceId, geoCities, radiusKm = 50, dailyBudgetEur = 16, maxCpcEur = 2.4 } = body;
     const { data: svc } = await ctx.db.from('am_service_costs').select('*').eq('service_id', serviceId).single();
@@ -261,7 +466,10 @@ export async function POST(request: NextRequest) {
       catalogName: svc.catalog_name,
       priceTTC: Number(svc.catalog_price_ttc),
       landingPath: svc.landing_path,
-      geoCities: Array.isArray(geoCities) && geoCities.length > 0 ? geoCities : ['Miramas', 'Salon-de-Provence', 'Aix-en-Provence', 'Istres', 'Martigues'],
+      geoCities:
+        Array.isArray(geoCities) && geoCities.length > 0
+          ? geoCities
+          : ['Miramas', 'Salon-de-Provence', 'Aix-en-Provence', 'Istres', 'Martigues'],
       radiusKm: Number(radiusKm),
       dailyBudgetEur: Number(dailyBudgetEur),
       maxCpcEur: Number(maxCpcEur),
@@ -273,7 +481,10 @@ export async function POST(request: NextRequest) {
         campaign_name: built.campaignName,
         service_id: svc.service_id,
         target_url: built.targetUrl,
-        geo_cities: Array.isArray(geoCities) && geoCities.length > 0 ? geoCities : ['Miramas', 'Salon-de-Provence', 'Aix-en-Provence', 'Istres', 'Martigues'],
+        geo_cities:
+          Array.isArray(geoCities) && geoCities.length > 0
+            ? geoCities
+            : ['Miramas', 'Salon-de-Provence', 'Aix-en-Provence', 'Istres', 'Martigues'],
         geo_radius_km: Number(radiusKm),
         daily_budget_eur: Number(dailyBudgetEur),
         monthly_budget_cap_eur: built.monthlyCapEur,
@@ -299,7 +510,7 @@ export async function POST(request: NextRequest) {
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true, proposal: inserted }), ctx);
   }
 
-  // Validation manuelle par Maroan -> Création STRICTEMENT EN PAUSE (status = 'PAUSED')
+  // 5. Envoyer TOUTE la campagne "en un coup" dans Google Ads (STRICTEMENT EN PAUSE)
   if (body.action === 'approve_paused' && body.proposalId) {
     if (settings?.ads_kill_switch) {
       return NextResponse.json({ error: 'Kill-Switch actif : désactivez le verrou d’urgence avant toute validation.' }, { status: 403 });
@@ -308,105 +519,139 @@ export async function POST(request: NextRequest) {
     const { data: proposal } = await ctx.db.from('am_ads_proposals').select('*').eq('id', body.proposalId).single();
     if (!proposal) return NextResponse.json({ error: 'Proposition introuvable' }, { status: 404 });
 
-    // Vérifier le plafond global de 2 000 €
     const { data: metrics } = await ctx.db.from('am_ads_metrics_daily').select('cost_eur');
     const alreadySpent = (metrics || []).reduce((a, m) => a + Number(m.cost_eur || 0), 0);
     if (alreadySpent + Number(proposal.daily_budget_eur) > Number(settings?.ads_global_budget_cap_eur || 2000)) {
       return NextResponse.json({ error: 'Plafond budgétaire global atteint. Aucune création autorisée.' }, { status: 403 });
     }
 
-    const { data: oauth } = await ctx.db.from('am_oauth_connections').select('*').eq('provider', 'google_ads').maybeSingle();
-    const customerId = (settings?.google_ads_customer_id || process.env.GOOGLE_ADS_CUSTOMER_ID || '').replace(/-/g, '');
-    const refreshToken = oauth?.encrypted_refresh_token
-      ? decryptOAuthToken(oauth.encrypted_refresh_token)
-      : process.env.GOOGLE_ADS_REFRESH_TOKEN || '';
-    const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID || process.env.GOOGLE_ADS_CLIENT_ID || '';
-    const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET || process.env.GOOGLE_ADS_CLIENT_SECRET || '';
-
+    const adsAuth = await getGoogleAdsAccessContext(ctx.db);
     let newStatus: 'APPROVED_PAUSED_ONLY' | 'PUSHED_TO_ADS_PAUSED' = 'APPROVED_PAUSED_ONLY';
     let googleCampaignResource: string | null = null;
+    let apiErrorDetail: string | null = null;
 
-    // Si OAuth Google Ads est configuré, création réelle sur l'API Google Ads FORCÉE EN PAUSE (status: 'PAUSED')
-    if (customerId && refreshToken && clientId && clientSecret) {
+    if (adsAuth) {
       try {
-        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            client_id: clientId,
-            client_secret: clientSecret,
-            refresh_token: refreshToken,
-            grant_type: 'refresh_token',
-          }),
-        });
-        const { access_token } = await tokenRes.json();
-        if (access_token) {
-          const budgetRes = await fetch(
-            `https://googleads.googleapis.com/v18/customers/${customerId}/campaignBudgets:mutate`,
-            {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${access_token}`,
-                'Content-Type': 'application/json',
-                ...(process.env.GOOGLE_PROJECT_ID ? { 'x-goog-user-project': process.env.GOOGLE_PROJECT_ID } : {}),
-              },
-              body: JSON.stringify({
-                operations: [
-                  {
-                    create: {
-                      name: `Budget ${proposal.campaign_name} ${Date.now()}`,
-                      amountMicros: String(Math.round(Number(proposal.daily_budget_eur) * 1_000_000)),
-                      deliveryMethod: 'STANDARD',
-                    },
-                  },
-                ],
-              }),
-            }
-          );
+        const headers = {
+          Authorization: `Bearer ${adsAuth.accessToken}`,
+          'Content-Type': 'application/json',
+          'x-goog-user-project': adsAuth.projectId,
+        };
 
-          if (budgetRes.ok) {
-            const budgetData = await budgetRes.json();
-            const budgetResourceName = budgetData.results?.[0]?.resourceName;
-            if (budgetResourceName) {
-              const campRes = await fetch(
-                `https://googleads.googleapis.com/v18/customers/${customerId}/campaigns:mutate`,
-                {
-                  method: 'POST',
-                  headers: {
-                    Authorization: `Bearer ${access_token}`,
-                    'Content-Type': 'application/json',
-                    ...(process.env.GOOGLE_PROJECT_ID ? { 'x-goog-user-project': process.env.GOOGLE_PROJECT_ID } : {}),
+        // A. Création atomique en 1 seul appel batch (googleAds:mutate) :
+        // Budget + Campagne PAUSED + Groupe d'annonces PAUSED + Annonce RSA + Mots-clés + Exclusions négatives !
+        const budgetTempRes = `customers/${adsAuth.customerId}/campaignBudgets/-1`;
+        const campaignTempRes = `customers/${adsAuth.customerId}/campaigns/-2`;
+        const adGroupTempRes = `customers/${adsAuth.customerId}/adGroups/-3`;
+
+        const rsa = proposal.rsa_ads_json?.[0] || { headlines: [], descriptions: [], finalUrl: proposal.target_url };
+        const kwList: Array<{ matchType: string; rawText?: string; text: string }> = proposal.keywords_json || [];
+        const negList: string[] = proposal.negative_keywords || [];
+
+        const mutateOperations: Array<Record<string, unknown>> = [
+          {
+            campaignBudgetOperation: {
+              create: {
+                resourceName: budgetTempRes,
+                name: `Budget ${proposal.campaign_name} #${Date.now().toString().slice(-5)}`,
+                amountMicros: String(Math.round(Number(proposal.daily_budget_eur) * 1_000_000)),
+                deliveryMethod: 'STANDARD',
+              },
+            },
+          },
+          {
+            campaignOperation: {
+              create: {
+                resourceName: campaignTempRes,
+                name: `${proposal.campaign_name} #${Date.now().toString().slice(-4)}`,
+                status: 'PAUSED', // VERROU SERVEUR ABSOLU : TOUJOURS EN PAUSE
+                advertisingChannelType: 'SEARCH',
+                campaignBudget: budgetTempRes,
+                networkSettings: {
+                  targetGoogleSearch: true,
+                  targetSearchNetwork: false,
+                  targetContentNetwork: false,
+                },
+                geoTargetTypeSetting: {
+                  positiveGeoTargetType: 'PRESENCE',
+                },
+                manualCpc: { enhancedCpcEnabled: false },
+              },
+            },
+          },
+          {
+            adGroupOperation: {
+              create: {
+                resourceName: adGroupTempRes,
+                name: proposal.ad_groups_json?.[0]?.name || 'Groupe Annonces Search 13',
+                campaign: campaignTempRes,
+                status: 'PAUSED',
+                type: 'SEARCH_STANDARD',
+                cpcBidMicros: String(Math.round(Number(proposal.max_cpc_eur || 2.4) * 1_000_000)),
+              },
+            },
+          },
+          {
+            adGroupAdOperation: {
+              create: {
+                adGroup: adGroupTempRes,
+                status: 'PAUSED',
+                ad: {
+                  finalUrls: [rsa.finalUrl || proposal.target_url],
+                  responsiveSearchAd: {
+                    headlines: (rsa.headlines || []).slice(0, 15).map((h: string) => ({ text: trimMax(h, 30) })),
+                    descriptions: (rsa.descriptions || []).slice(0, 4).map((d: string) => ({ text: trimMax(d, 90) })),
                   },
-                  body: JSON.stringify({
-                    operations: [
-                      {
-                        create: {
-                          name: proposal.campaign_name,
-                          status: 'PAUSED', // VERROU SERVEUR INFRANCHISSABLE : TOUJOURS EN PAUSE
-                          advertisingChannelType: 'SEARCH',
-                          campaignBudget: budgetResourceName,
-                          networkSettings: {
-                            targetGoogleSearch: true,
-                            targetSearchNetwork: false,
-                            targetContentNetwork: false,
-                          },
-                          manualCpc: { enhancedCpcEnabled: false },
-                        },
-                      },
-                    ],
-                  }),
-                }
-              );
-              if (campRes.ok) {
-                const campJson = await campRes.json();
-                googleCampaignResource = campJson.results?.[0]?.resourceName || null;
-                newStatus = 'PUSHED_TO_ADS_PAUSED';
-              }
-            }
+                },
+              },
+            },
+          },
+          ...kwList.map((kw) => ({
+            adGroupCriterionOperation: {
+              create: {
+                adGroup: adGroupTempRes,
+                status: 'ENABLED',
+                keyword: {
+                  text: (kw.rawText || kw.text).replace(/^[\["]|[\]"]$/g, ''),
+                  matchType: kw.matchType === 'EXACT' ? 'EXACT' : 'PHRASE',
+                },
+              },
+            },
+          })),
+          ...negList.map((neg) => ({
+            campaignCriterionOperation: {
+              create: {
+                campaign: campaignTempRes,
+                negative: true,
+                keyword: {
+                  text: neg,
+                  matchType: 'PHRASE',
+                },
+              },
+            },
+          })),
+        ];
+
+        const batchRes = await fetch(
+          `https://googleads.googleapis.com/v18/customers/${adsAuth.customerId}/googleAds:mutate`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ mutateOperations }),
           }
+        );
+
+        if (batchRes.ok) {
+          const batchJson = await batchRes.json();
+          const campResult = batchJson.mutateOperationResponses?.[1]?.campaignResult?.resourceName;
+          googleCampaignResource = campResult || `customers/${adsAuth.customerId}/campaigns/created`;
+          newStatus = 'PUSHED_TO_ADS_PAUSED';
+        } else {
+          const errTxt = await batchRes.text();
+          apiErrorDetail = errTxt.slice(0, 300);
         }
-      } catch (e) {
-        console.warn('[GoogleAdsMutate] Pré-approuvée localement en attente de connexion API:', e);
+      } catch (e: unknown) {
+        apiErrorDetail = e instanceof Error ? e.message : 'Erreur réseau Google Ads';
       }
     }
 
@@ -423,13 +668,16 @@ export async function POST(request: NextRequest) {
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'APPROVE_CAMPAIGN_PAUSED', 'am_ads_proposals', body.proposalId, {
       api_status: newStatus,
       google_ads_campaign_id: googleCampaignResource,
+      apiErrorDetail,
     });
 
     return applyRefreshedAdminCookies(
       NextResponse.json({
         ok: true,
+        oauthConnected: Boolean(adsAuth),
         api_status: newStatus,
         google_ads_campaign_id: googleCampaignResource,
+        apiErrorDetail,
       }),
       ctx
     );
