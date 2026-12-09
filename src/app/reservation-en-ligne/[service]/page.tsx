@@ -756,7 +756,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                 lineHeight: 1.4,
               }}
             >
-              ⭐ Besoin d&apos;être rassuré ? Consultez nos 211 avis clients 5★ sur Google ↗
+              ⭐ Fiers de la confiance de nos clients — Voir nos 211 avis 5★ sur Google ↗
             </a>
             <h2 style={{ fontSize: 'clamp(1.5rem, 4vw, 2.1rem)', color: '#0F172A', fontWeight: '800', marginBottom: '0.5rem' }}>
               Choisissez vos unités, votre date &amp; créneau
