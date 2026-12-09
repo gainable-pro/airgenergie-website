@@ -718,8 +718,38 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
         </div>
       </section>
 
-      {/* Main Content & Expert Advice Section */}
-      <section className="section-padding" style={{ padding: '4rem 0' }}>
+      {/* Booking Form Wizard Section — PLACÉ EN HAUT POUR CONVERSION MOBILE IMMÉDIATE */}
+      <section id="reserve" style={{ padding: '2.25rem 0 3rem', background: 'white', borderBottom: '1px solid #E2E8F0' }}>
+        <div className="container">
+          <div style={{ textAlign: 'center', maxWidth: '800px', margin: '0 auto 1.5rem' }}>
+            <span style={{
+              fontSize: '0.8rem',
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              color: '#059669',
+              background: '#ECFDF5',
+              padding: '0.35rem 0.9rem',
+              borderRadius: '2rem',
+              display: 'inline-block',
+              marginBottom: '0.65rem'
+            }}>
+              ⭐ Plus de 200 avis 5 étoiles • Réservation immédiate
+            </span>
+            <h2 style={{ fontSize: 'clamp(1.5rem, 4vw, 2.1rem)', color: '#0F172A', fontWeight: '800', marginBottom: '0.5rem' }}>
+              Choisissez vos unités, votre date &amp; créneau
+            </h2>
+            <p style={{ color: 'var(--text-gray)', fontSize: '0.95rem', margin: 0 }}>
+              Le forfait <strong>{data.name}</strong> est pré-sélectionné. Attestation Cerfa &amp; déplacement inclus.
+            </p>
+          </div>
+
+          <BookingWizard initialServiceId={data.id} />
+        </div>
+      </section>
+
+      {/* Main Content & Expert Advice Section (SEO & Détails complets en dessous du calendrier) */}
+      <section className="section-padding" style={{ padding: '3.5rem 0' }}>
         <div className="container">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2.5rem' }}>
             {/* Left side: Advice & technical details */}
@@ -831,36 +861,6 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* Booking Form Wizard Section */}
-      <section id="reserve" style={{ padding: '5rem 0', background: 'white', borderTop: '1px solid #E2E8F0' }}>
-        <div className="container">
-          <div style={{ textAlign: 'center', maxWidth: '800px', margin: '0 auto 3rem' }}>
-            <span style={{
-              fontSize: '0.85rem',
-              fontWeight: '700',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: '#48BB78',
-              background: 'rgba(72,187,120,0.08)',
-              padding: '0.4rem 1rem',
-              borderRadius: '2rem',
-              display: 'inline-block',
-              marginBottom: '1rem'
-            }}>
-              Réservation immédiate
-            </span>
-            <h2 style={{ fontSize: '2.2rem', color: '#0F172A', fontWeight: '800', marginBottom: '1rem' }}>
-              Planifiez Votre Date & Heure
-            </h2>
-            <p style={{ color: 'var(--text-gray)', fontSize: '1.05rem' }}>
-              Sélectionnez ci-dessous votre créneau disponible dans notre planning. Le forfait <strong>{data.name}</strong> est pré-sélectionné.
-            </p>
-          </div>
-
-          <BookingWizard initialServiceId={data.id} />
         </div>
       </section>
     </div>
