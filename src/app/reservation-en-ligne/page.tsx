@@ -53,7 +53,7 @@ export default function ReservationEnLignePage() {
           "@type": "OfferCatalog",
           "name": "Forfaits Entretien Climatisation, Pompe à Chaleur & VMC TTC",
           "itemListElement": [
-            { "@type": "Offer", "name": "Entretien climatisation préventif (Mono-split)", "price": "156", "priceCurrency": "EUR", "url": `${domain}/reservation-en-ligne/preventive`, "availability": "https://schema.org/InStock" },
+            { "@type": "Offer", "name": "Entretien climatisation préventif (Mono-split)", "price": "156", "priceCurrency": "EUR", "url": `${domain}/reservation-en-ligne/entretien-climatisation-preventive`, "availability": "https://schema.org/InStock" },
             { "@type": "Offer", "name": "Entretien climatisation Curatif vapeur 100°C", "price": "192", "priceCurrency": "EUR", "url": `${domain}/reservation-en-ligne/curative`, "availability": "https://schema.org/InStock" },
             { "@type": "Offer", "name": "Entretien climatisation Bi-split (2 unités)", "price": "270", "priceCurrency": "EUR", "url": `${domain}/reservation-en-ligne/double-split`, "availability": "https://schema.org/InStock" },
             { "@type": "Offer", "name": "Entretien climatisation Tri-split (3 unités)", "price": "380", "priceCurrency": "EUR", "url": `${domain}/reservation-en-ligne/tri-split`, "availability": "https://schema.org/InStock" },

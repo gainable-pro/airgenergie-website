@@ -463,10 +463,22 @@ const SERVICES_CATALOG: Record<string, ServiceData> = {
   }
 };
 
+const SERVICE_SLUG_ALIASES: Record<string, string> = {
+  'entretien-climatisation-preventive': 'preventive',
+};
+
+function resolveServiceId(slug: string): string {
+  return SERVICE_SLUG_ALIASES[slug] || slug;
+}
+
 export async function generateStaticParams() {
-  return Object.keys(SERVICES_CATALOG).map((service) => ({
+  const baseParams = Object.keys(SERVICES_CATALOG).map((service) => ({
     service,
   }));
+  const aliasParams = Object.keys(SERVICE_SLUG_ALIASES).map((service) => ({
+    service,
+  }));
+  return [...baseParams, ...aliasParams];
 }
 
 const SERVICE_SEO_META: Record<string, { title: string; desc: string }> = {
@@ -530,11 +542,13 @@ const SERVICE_SEO_META: Record<string, { title: string; desc: string }> = {
 
 export async function generateMetadata({ params }: { params: Promise<{ service: string }> }): Promise<Metadata> {
   const { service } = await params;
-  const data = SERVICES_CATALOG[service];
+  const resolvedId = resolveServiceId(service);
+  const data = SERVICES_CATALOG[resolvedId];
   if (!data) return { title: 'Prestation - Air G Énergie' };
 
-  const alternates = await getSeoAlternates(`/reservation-en-ligne/${service}`);
-  const seo = SERVICE_SEO_META[service] || {
+  const canonicalSlug = resolvedId === 'preventive' ? 'entretien-climatisation-preventive' : service;
+  const alternates = await getSeoAlternates(`/reservation-en-ligne/${canonicalSlug}`);
+  const seo = SERVICE_SEO_META[resolvedId] || {
     title: `${data.name} à ${data.price === 0 ? 'Gratuit' : data.price + '€ TTC'} | Réservation en Ligne 48h - Air G Énergie`,
     desc: `${data.subtitle}. ${data.desc} Intervention sous 48h dans les Bouches-du-Rhône. Réservez votre créneau en ligne.`,
   };
@@ -564,14 +578,16 @@ export async function generateMetadata({ params }: { params: Promise<{ service: 
 
 export default async function ServiceDetailPage({ params }: { params: Promise<{ service: string }> }) {
   const { service } = await params;
-  const data = SERVICES_CATALOG[service];
+  const resolvedId = resolveServiceId(service);
+  const data = SERVICES_CATALOG[resolvedId];
 
   if (!data) {
     return notFound();
   }
 
   const domain = await getSeoDomain();
-  const pageUrl = `${domain}/reservation-en-ligne/${service}`;
+  const canonicalSlug = resolvedId === 'preventive' ? 'entretien-climatisation-preventive' : service;
+  const pageUrl = `${domain}/reservation-en-ligne/${canonicalSlug}`;
 
   // Schéma structuré Service + Offer + BreadcrumbList (sans faux warnings e-commerce Product)
   const isVrv = data.id === 'vrv';
@@ -659,60 +675,60 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
         </div>
       </nav>
 
-      {/* Hero Section */}
+      {/* Hero / Récapitulatif Prestation (Compact mobile + photo catalogue + descriptif) */}
       <section style={{
         background: 'linear-gradient(135deg, #0091DA 0%, #006BA6 100%)',
         color: 'white',
-        padding: '4rem 0',
+        padding: 'clamp(1.75rem, 4vw, 3rem) 0',
         position: 'relative',
         overflow: 'hidden'
       }}>
         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.1, backgroundImage: `url(${data.image})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
         <div className="container" style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2.5rem', alignItems: 'center' }}>
-            <div style={{ flex: '1 1 500px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'center' }}>
+            <div style={{ flex: '1 1 340px', minWidth: 0 }}>
               <span style={{
-                background: 'rgba(255,255,255,0.15)',
+                background: 'rgba(255,255,255,0.16)',
                 color: 'white',
-                padding: '0.3rem 0.8rem',
+                padding: '0.28rem 0.75rem',
                 borderRadius: '1rem',
-                fontSize: '0.8rem',
+                fontSize: '0.76rem',
                 fontWeight: '700',
                 textTransform: 'uppercase',
-                marginBottom: '1rem',
+                marginBottom: '0.75rem',
                 display: 'inline-block'
               }}>
-                Fiche Prestation
+                Réservation en ligne • {formattedPrice}
               </span>
-              <h1 style={{ color: 'white', fontSize: 'clamp(1.6rem, 5.2vw, 2.5rem)', fontWeight: '800', marginBottom: '0.85rem', lineHeight: '1.2' }}>{data.name}</h1>
-              <p style={{ fontSize: 'clamp(0.95rem, 3vw, 1.15rem)', color: 'rgba(255,255,255,0.95)', marginBottom: '1.25rem', lineHeight: '1.55' }}>{data.desc}</p>
+              <h1 style={{ color: 'white', fontSize: 'clamp(1.45rem, 4.8vw, 2.35rem)', fontWeight: '800', marginBottom: '0.65rem', lineHeight: '1.2' }}>{data.name}</h1>
+              <p style={{ fontSize: 'clamp(0.92rem, 2.8vw, 1.08rem)', color: 'rgba(255,255,255,0.95)', marginBottom: '1rem', lineHeight: '1.5' }}>{data.desc}</p>
               
-              <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Clock size={20} />
+              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.25rem', fontSize: '0.9rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <Clock size={18} />
                   <span>Durée : <strong>{data.duration}</strong></span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Sparkles size={20} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <Sparkles size={18} />
                   <span>Tarif : <strong>{formattedPrice}</strong></span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <ShieldCheck size={20} />
-                  <span>Artisan RGE QualiPAC &amp; Garantie Décennale</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <ShieldCheck size={18} />
+                  <span>Attestation Cerfa &amp; Décennale</span>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                <a href="#reserve" className="btn btn-primary" style={{ background: '#48BB78', borderColor: '#48BB78', padding: '0.75rem 1.75rem', fontWeight: '700' }}>
-                  Planifier cette prestation
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <a href="#reserve" className="btn btn-primary" style={{ background: '#48BB78', borderColor: '#48BB78', padding: '0.7rem 1.35rem', fontWeight: '700', fontSize: '0.95rem' }}>
+                  Réserver mon créneau ↓
                 </a>
-                <a href="tel:0413414901" className="btn" style={{ border: '2px solid white', color: 'white', background: 'transparent', padding: '0.75rem 1.75rem', fontWeight: '600' }}>
-                  Conseil au 04 13 41 49 01
+                <a href="tel:0413414901" className="btn" style={{ border: '2px solid white', color: 'white', background: 'transparent', padding: '0.7rem 1.25rem', fontWeight: '600', fontSize: '0.95rem' }}>
+                  04 13 41 49 01
                 </a>
               </div>
             </div>
-            <div style={{ flex: '1 1 260px', width: '100%', position: 'relative', height: '220px', borderRadius: '1rem', overflow: 'hidden', boxShadow: '0 16px 32px rgba(0,0,0,0.14)' }}>
-              <Image src={data.image} alt={data.name} fill style={{ objectFit: 'cover' }} />
+            <div style={{ flex: '1 1 260px', minWidth: 0, width: '100%', maxWidth: '420px', position: 'relative', height: '200px', borderRadius: '1rem', overflow: 'hidden', boxShadow: '0 14px 28px rgba(0,0,0,0.16)' }}>
+              <Image src={data.image} alt={data.name} fill style={{ objectFit: 'cover' }} priority />
             </div>
           </div>
         </div>
@@ -753,17 +769,17 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
         <div className="container">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2.5rem' }}>
             {/* Left side: Advice & technical details */}
-            <div style={{ flex: '2 1 500px', display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
+            <div style={{ flex: '2 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2rem' }}>
               
               {/* Detailed specifications card */}
-              <div style={{ background: 'white', borderRadius: '1.25rem', padding: '2rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
-                <h2 style={{ fontSize: '1.5rem', fontWeight: '800', color: '#0F172A', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <FileText size={22} style={{ color: 'var(--primary-blue)' }} /> Détails techniques de l&apos;intervention
+              <div style={{ background: 'white', borderRadius: '1.25rem', padding: 'clamp(1.25rem, 3vw, 2rem)', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
+                <h2 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#0F172A', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <FileText size={22} style={{ color: 'var(--primary-blue)', flexShrink: 0 }} /> Détails techniques de l&apos;intervention
                 </h2>
-                <p style={{ color: 'var(--text-gray)', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1.5rem' }}>
+                <p style={{ color: 'var(--text-gray)', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1.25rem' }}>
                   Nos techniciens réalisent un protocole strict lors de chaque visite d&apos;entretien ou de contrôle afin de garantir la conformité aux exigences réglementaires.
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.85rem' }}>
                   {data.techniqueSpecs.map((spec, idx) => (
                     <div key={idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
                       <Check size={16} style={{ color: '#48BB78', marginTop: '0.2rem', flexShrink: 0 }} />
@@ -815,7 +831,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             </div>
 
             {/* Right side: Summary & reassurance box */}
-            <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <div style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               <div style={{ background: 'white', borderRadius: '1.25rem', padding: '1.75rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', position: 'sticky', top: '2rem' }}>
                 <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '1rem' }}>Votre réservation en ligne :</h3>
                 <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.5rem 0', display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.9rem', color: '#475569' }}>

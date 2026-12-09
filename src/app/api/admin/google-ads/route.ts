@@ -1302,25 +1302,25 @@ export async function POST(request: NextRequest) {
         linkText: 'Réserver en Ligne (156 €)',
         description1: 'Split mural dès 156 € TTC.',
         description2: 'Choisissez votre créneau en 2 min.',
-        url: 'https://www.airgenergie.fr/reservation-en-ligne/preventive',
+        url: 'https://www.airgenergie.fr/reservation-en-ligne/entretien-climatisation-preventive',
       },
       {
         linkText: 'Tarifs Multi-Split',
         description1: 'Tarif dégressif dès 2 unités.',
         description2: 'Bi-split 270 € • Tri-split 380 €.',
-        url: 'https://www.airgenergie.fr/reservation-en-ligne/preventive#multi-split',
+        url: 'https://www.airgenergie.fr/reservation-en-ligne/entretien-climatisation-preventive#multi-split',
       },
       {
         linkText: 'Entretien Clim Gainable',
         description1: 'Forfait gainable & plénum (220 €).',
         description2: 'Déplacement inclus dans le 13.',
-        url: 'https://www.airgenergie.fr/reservation-en-ligne/preventive#gainable',
+        url: 'https://www.airgenergie.fr/reservation-en-ligne/entretien-climatisation-preventive#gainable',
       },
       {
         linkText: 'Voir Nos Créneaux Dispos',
         description1: 'Agenda en direct Lun–Sam 8h30–18h.',
         description2: 'Paiement sécurisé & Cerfa inclus.',
-        url: 'https://www.airgenergie.fr/reservation-en-ligne/preventive#creneaux',
+        url: 'https://www.airgenergie.fr/reservation-en-ligne/entretien-climatisation-preventive#creneaux',
       },
     ];
 

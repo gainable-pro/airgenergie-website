@@ -3,8 +3,13 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { Phone, CheckCircle, Clock, ShieldCheck, Wrench, ShieldAlert, Check, FileText, MapPin, HelpCircle } from 'lucide-react';
-import BookingWizard from '@/components/booking/BookingWizard';
+
+const getServiceHref = (serviceId: string) =>
+  serviceId === 'preventive'
+    ? '/reservation-en-ligne/entretien-climatisation-preventive'
+    : `/reservation-en-ligne/${serviceId}`;
 
 const DETAILED_SERVICES = [
   {
@@ -267,7 +272,7 @@ const DETAILED_SERVICES = [
 ];
 
 export default function ReservationClient() {
-  const [preselectedService, setPreselectedService] = useState<string | undefined>(undefined);
+  const router = useRouter();
   const [activeCategory, setActiveCategory] = useState<string>('all');
 
   React.useEffect(() => {
@@ -275,21 +280,10 @@ export default function ReservationClient() {
       const sp = new URLSearchParams(window.location.search);
       const svc = sp.get('service');
       if (svc && DETAILED_SERVICES.some((s) => s.id === svc)) {
-        setPreselectedService(svc);
-        setTimeout(() => {
-          document.getElementById('reserve')?.scrollIntoView({ behavior: 'smooth' });
-        }, 250);
+        router.replace(getServiceHref(svc));
       }
     }
-  }, []);
-
-  const handleSelectService = (serviceId: string) => {
-    setPreselectedService(serviceId);
-    const element = document.getElementById('reserve');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+  }, [router]);
 
   const filteredServices = activeCategory === 'all'
     ? DETAILED_SERVICES
@@ -344,14 +338,14 @@ export default function ReservationClient() {
           <p style={{ fontSize: '1.15rem', maxWidth: '780px', lineHeight: '1.65', marginBottom: '2rem', color: 'rgba(255,255,255,0.95)' }}>
             Réservez en 2 minutes votre entretien annuel de climatisation réversible, gainable, pompe à chaleur Air/Eau ou VMC autour de <strong>Miramas, Salon-de-Provence, Aix-en-Provence, Istres, Martigues, Marseille et Arles</strong>. Tarifs transparents dès <strong>156 € TTC</strong>, créneau en temps réel sous 48h, artisan frigoriste certifié RGE et <strong>attestation Cerfa obligatoire</strong> incluse.
           </p>
-          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <a href="#reserve" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#48BB78', border: 'none', fontSize: '1.05rem', padding: '0.85rem 1.8rem' }}>
-              Choisir un Créneau en Direct
+          <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+            <Link href="/reservation-en-ligne/entretien-climatisation-preventive" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#48BB78', border: 'none', fontSize: '1rem', padding: '0.85rem 1.5rem' }}>
+              Réserver un Entretien Clim (156 €)
+            </Link>
+            <a href="#catalogue" className="btn" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.4)', color: 'white', fontSize: '1rem', padding: '0.85rem 1.4rem' }}>
+              Voir tout le Catalogue
             </a>
-            <a href="#grille-tarifs" className="btn" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.4)', color: 'white', fontSize: '1.05rem', padding: '0.85rem 1.6rem' }}>
-              Grille des Tarifs TTC
-            </a>
-            <a href="tel:0413414901" className="btn" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'transparent', border: '2px solid white', color: 'white', fontSize: '1.05rem', padding: '0.85rem 1.6rem' }}>
+            <a href="tel:0413414901" className="btn" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'transparent', border: '2px solid white', color: 'white', fontSize: '1rem', padding: '0.85rem 1.4rem' }}>
               <Phone size={20} />
               04 13 41 49 01
             </a>
@@ -377,11 +371,11 @@ export default function ReservationClient() {
             }}>
               Tarifs transparents & réservation directe
             </span>
-            <h2 style={{ fontSize: '2.5rem', color: '#0F172A', fontWeight: '800', marginBottom: '1rem', letterSpacing: '-0.02em' }}>
-              Catalogue des Prestations & Forfaits
+            <h2 style={{ fontSize: 'clamp(1.65rem, 5vw, 2.5rem)', color: '#0F172A', fontWeight: '800', marginBottom: '1rem', letterSpacing: '-0.02em' }}>
+              Catalogue des Prestations &amp; Forfaits
             </h2>
-            <p style={{ color: 'var(--text-gray)', fontSize: '1.1rem', marginBottom: '2rem' }}>
-              Choisissez ci-dessous la prestation que vous désirez planifier chez vous.
+            <p style={{ color: 'var(--text-gray)', fontSize: '1.05rem', marginBottom: '2rem' }}>
+              Choisissez votre prestation ci-dessous pour accéder directement à son configurateur et réserver votre créneau en ligne.
             </p>
 
             {/* Category Filter Tabs */}
@@ -450,7 +444,7 @@ export default function ReservationClient() {
             }}>
               <ShieldAlert size={24} />
             </div>
-            <div style={{ flex: 1, minWidth: '280px' }}>
+            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
               <h4 style={{ margin: '0 0 0.25rem 0', color: '#9B2C2C', fontWeight: '800', fontSize: '0.95rem' }}>
                 Réglementation Officielle (Décret n° 2020-912)
               </h4>
@@ -463,8 +457,8 @@ export default function ReservationClient() {
           {/* Services Grid */}
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-            gap: '2rem'
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))',
+            gap: '1.5rem'
           }}>
             {filteredServices.map((service) => (
               <div
@@ -478,7 +472,9 @@ export default function ReservationClient() {
                   display: 'flex',
                   flexDirection: 'column',
                   transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                  position: 'relative'
+                  position: 'relative',
+                  minWidth: 0,
+                  width: '100%'
                 }}
                 className="service-card"
               >
@@ -531,9 +527,9 @@ export default function ReservationClient() {
                 </div>
 
                 {/* Card Body */}
-                <div style={{ padding: '1.5rem 1.5rem 1.25rem 1.5rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                    <h3 style={{ fontSize: '1.25rem', color: '#0F172A', fontWeight: '800', margin: 0, lineHeight: '1.3' }}>
+                    <h3 style={{ fontSize: '1.18rem', color: '#0F172A', fontWeight: '800', margin: 0, lineHeight: '1.3', overflowWrap: 'break-word', wordBreak: 'break-word' }}>
                       {service.name}
                     </h3>
                   </div>
@@ -588,85 +584,33 @@ export default function ReservationClient() {
                     </ul>
                   </div>
 
-                  {/* Detail link */}
+                  {/* Reserve CTA — Redirige directement vers la page dédiée de réservation */}
                   <Link
-                    href={`/reservation-en-ligne/${service.id}`}
+                    href={getServiceHref(service.id)}
                     style={{
                       display: 'block',
                       textDecoration: 'none',
-                      color: 'var(--primary-blue)',
-                      border: '1px solid var(--primary-blue)',
-                      padding: '0.65rem',
-                      borderRadius: '0.5rem',
-                      fontWeight: '600',
-                      fontSize: '0.88rem',
-                      cursor: 'pointer',
-                      width: '100%',
-                      textAlign: 'center',
-                      transition: 'all 0.2s',
-                      marginBottom: '0.75rem',
-                      background: 'transparent'
-                    }}
-                  >
-                    Voir détails & conseils de l&apos;expert
-                  </Link>
-
-                  {/* Reserve Button */}
-                  <button
-                    onClick={() => handleSelectService(service.id)}
-                    style={{
                       background: 'linear-gradient(135deg, #0091DA 0%, #0077B6 100%)',
                       color: 'white',
                       border: 'none',
-                      padding: '0.8rem',
-                      borderRadius: '0.5rem',
+                      padding: '0.85rem 1rem',
+                      borderRadius: '0.6rem',
                       fontWeight: '700',
                       fontSize: '0.95rem',
                       cursor: 'pointer',
-                      boxShadow: '0 4px 10px rgba(0, 145, 218, 0.15)',
+                      boxShadow: '0 4px 10px rgba(0, 145, 218, 0.18)',
                       width: '100%',
                       textAlign: 'center',
                       transition: 'all 0.2s',
                       marginTop: 'auto'
                     }}
                   >
-                    Réserver cette prestation
-                  </button>
+                    Réserver cette prestation →
+                  </Link>
                 </div>
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Booking Form Section */}
-      <section id="reserve" style={{ padding: '5rem 0', background: 'white' }}>
-        <div className="container">
-          <div style={{ textAlign: 'center', maxWidth: '800px', margin: '0 auto 3rem' }}>
-            <span style={{
-              fontSize: '0.85rem',
-              fontWeight: '700',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: '#48BB78',
-              background: 'rgba(72,187,120,0.08)',
-              padding: '0.4rem 1rem',
-              borderRadius: '2rem',
-              display: 'inline-block',
-              marginBottom: '1rem'
-            }}>
-              Réservation en ligne
-            </span>
-            <h2 style={{ fontSize: '2.2rem', color: '#0F172A', fontWeight: '800', marginBottom: '1rem' }}>
-              Planifiez Votre Intervention
-            </h2>
-            <p style={{ color: 'var(--text-gray)', fontSize: '1.05rem' }}>
-              Sélectionnez votre forfait ci-dessus, puis choisissez le jour et le créneau qui vous conviennent.
-            </p>
-          </div>
-
-          {/* Interactive Booking Wizard Component */}
-          <BookingWizard initialServiceId={preselectedService} />
         </div>
       </section>
 
@@ -682,7 +626,7 @@ export default function ReservationClient() {
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1.5rem' }}>
             {[
               {
                 icon: <Wrench size={40} color="var(--primary-blue)" />,
@@ -734,7 +678,7 @@ export default function ReservationClient() {
       {/* Geographic Coverage & Brands Section (Visible Local SEO + GEO Signals) */}
       <section style={{ padding: '4.5rem 0', background: 'white', borderTop: '1px solid #E2E8F0' }}>
         <div className="container">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.75rem' }}>
             <div style={{ background: '#F8FAFC', padding: '2rem', borderRadius: '1rem', border: '1px solid #E2E8F0' }}>
               <h2 style={{ fontSize: '1.5rem', color: '#0F172A', fontWeight: '800', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <MapPin size={22} color="#0091DA" /> Zones d&apos;Intervention Entretien (Bouches-du-Rhône — 13)
@@ -897,8 +841,8 @@ export default function ReservationClient() {
                     <td style={{ padding: '0.8rem 1.1rem', color: '#475569', whiteSpace: 'nowrap' }}>{row.dur}</td>
                     <td style={{ padding: '0.8rem 1.1rem', color: '#475569' }}>{row.inc}</td>
                     <td style={{ padding: '0.8rem 1.1rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <Link href={`/reservation-en-ligne/${row.id}`} style={{ color: '#0077B6', fontWeight: '700', textDecoration: 'underline' }}>
-                        Détails →
+                      <Link href={getServiceHref(row.id)} style={{ color: '#0077B6', fontWeight: '700', textDecoration: 'underline' }}>
+                        Réserver →
                       </Link>
                     </td>
                   </tr>
