@@ -47,11 +47,23 @@
   padding: 0;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   font-family: 'Outfit', sans-serif;
   color: var(--text-dark);
   background-color: var(--bg-light);
   line-height: 1.6;
+}
+
+img,
+video {
+  max-width: 100%;
 }
 
 a {
@@ -262,4 +274,25 @@ p {
   z-index: 10;
   box-shadow: 0 4px 6px rgba(72,187,120,0.25);
   letter-spacing: 0.02em;
+}
+
+/* Adaptation automatique propre sur tous les smartphones (iPhone / Android) sans modifier le desktop */
+@media (max-width: 640px) {
+  .container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+
+  .section-padding {
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+  }
+
+  h1 {
+    font-size: clamp(1.5rem, 6vw, 2.1rem);
+  }
+
+  h2 {
+    font-size: clamp(1.25rem, 5vw, 1.7rem);
+  }
 }
