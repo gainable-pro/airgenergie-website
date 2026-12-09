@@ -684,8 +684,8 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               }}>
                 Fiche Prestation
               </span>
-              <h1 style={{ color: 'white', fontSize: '2.5rem', fontWeight: '800', marginBottom: '1rem', lineHeight: '1.2' }}>{data.name}</h1>
-              <p style={{ fontSize: '1.15rem', color: 'rgba(255,255,255,0.95)', marginBottom: '1.75rem', lineHeight: '1.6' }}>{data.desc}</p>
+              <h1 style={{ color: 'white', fontSize: 'clamp(1.6rem, 5.2vw, 2.5rem)', fontWeight: '800', marginBottom: '0.85rem', lineHeight: '1.2' }}>{data.name}</h1>
+              <p style={{ fontSize: 'clamp(0.95rem, 3vw, 1.15rem)', color: 'rgba(255,255,255,0.95)', marginBottom: '1.25rem', lineHeight: '1.55' }}>{data.desc}</p>
               
               <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -711,7 +711,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                 </a>
               </div>
             </div>
-            <div style={{ flex: '1 1 350px', position: 'relative', height: '280px', borderRadius: '1.25rem', overflow: 'hidden', boxShadow: '0 20px 40px rgba(0,0,0,0.15)' }}>
+            <div style={{ flex: '1 1 260px', width: '100%', position: 'relative', height: '220px', borderRadius: '1rem', overflow: 'hidden', boxShadow: '0 16px 32px rgba(0,0,0,0.14)' }}>
               <Image src={data.image} alt={data.name} fill style={{ objectFit: 'cover' }} />
             </div>
           </div>

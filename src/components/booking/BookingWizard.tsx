@@ -392,10 +392,10 @@ Notes client : ${formData.notes || 'Aucune'}`;
   const priceUnits = isCurative ? CURATIVE_UNIT_PRICES : UNIT_PRICES;
 
   return (
-    <div style={{ background: 'white', border: '1px solid #E2E8F0', borderRadius: '1.5rem', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.05)', overflow: 'hidden', maxWidth: '850px', margin: '2rem auto' }}>
+    <div style={{ background: 'white', border: '1px solid #E2E8F0', borderRadius: '1.15rem', boxShadow: '0 8px 24px -6px rgba(15,23,42,0.08)', overflow: 'hidden', width: '100%', maxWidth: '850px', margin: '1rem auto', boxSizing: 'border-box' }}>
       {/* Header */}
-      <div style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', padding: '1.5rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', flexWrap: 'wrap' }}>
+      <div style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', padding: 'clamp(0.85rem, 3vw, 1.4rem) clamp(0.9rem, 3.5vw, 2rem)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           {[{ n: 1, label: 'Date & Heure' }, { n: 2, label: 'Coordonnées' }].map(s => (
             <div key={s.n} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: step >= s.n ? 'var(--primary-blue)' : '#E2E8F0', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '0.85rem' }}>{s.n}</span>
@@ -410,8 +410,8 @@ Notes client : ${formData.notes || 'Aucune'}`;
       </div>
 
       {/* Summary & Unit Composer */}
-      <div style={{ padding: '2rem 2rem 0 2rem' }}>
-        <div style={{ background: 'rgba(0,145,218,0.03)', borderRadius: '1rem', padding: '1.5rem', border: '1px dashed rgba(0,145,218,0.2)' }}>
+      <div style={{ padding: 'clamp(0.85rem, 3vw, 1.75rem) clamp(0.85rem, 3.5vw, 2rem) 0' }}>
+        <div style={{ background: 'rgba(0,145,218,0.03)', borderRadius: '0.9rem', padding: 'clamp(0.85rem, 3vw, 1.4rem)', border: '1px dashed rgba(0,145,218,0.22)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: isComposer ? '1.5rem' : 0 }}>
             <div style={{ flex: 1 }}>
               <h4 style={{ fontSize: '1.15rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.25rem' }}>{selectedService.name}</h4>
@@ -451,7 +451,7 @@ Notes client : ${formData.notes || 'Aucune'}`;
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '0.65rem' }}>
                 {(Object.keys(priceUnits) as Array<keyof typeof priceUnits>).map((type) => {
                   const unitKey = type as keyof UnitCounts;
                   const count = unitCounts[unitKey];
@@ -567,14 +567,14 @@ Notes client : ${formData.notes || 'Aucune'}`;
       </div>
 
       {/* Step Contents */}
-      <div style={{ padding: '2rem' }}>
+      <div style={{ padding: 'clamp(0.9rem, 3.5vw, 2rem)' }}>
         {/* Step 1: Date & Heure */}
         {step === 1 && (
           <div>
-            <h3 style={{ fontSize: '1.25rem', color: '#0F172A', fontWeight: '800', marginBottom: '1.5rem' }}>
+            <h3 style={{ fontSize: 'clamp(1.05rem, 3.5vw, 1.25rem)', color: '#0F172A', fontWeight: '800', marginBottom: '1.15rem' }}>
               Étape 1 : Sélectionnez la date et le créneau horaire
             </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: '1.35rem' }}>
               {/* Calendrier Mensuel avec navigation */}
               <div>
                 <h4 style={{ fontSize: '1rem', fontWeight: '700', color: '#0F172A', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
