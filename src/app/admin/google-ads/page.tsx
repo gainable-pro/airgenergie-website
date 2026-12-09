@@ -98,6 +98,7 @@ function GoogleAdsContent() {
   const [metrics, setMetrics] = useState<AdsMetricRow[]>([]);
   const [totalSpent, setTotalSpent] = useState<number>(0);
   const [killSwitch, setKillSwitch] = useState<boolean>(false);
+  const [updatingUrls, setUpdatingUrls] = useState<boolean>(false);
   const [globalCap, setGlobalCap] = useState<number>(2000);
   const [dailyCap, setDailyCap] = useState<number>(25);
   const [oauth, setOauth] = useState<OAuthState>({ status: 'disconnected', google_project_id: 'airgenergie-calendar' });
@@ -195,6 +196,28 @@ function GoogleAdsContent() {
       return;
     }
     setMsg(`✅ Synchronisation réussie : ${json.syncedRows} lignes de performances récupérées depuis votre compte Google Ads.`);
+    load();
+  };
+
+  const handleUpdateLandingUrls = async () => {
+    setUpdatingUrls(true);
+    setMsg(null);
+    const res = await fetch('/api/admin/google-ads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'update_landing_urls' }),
+    });
+    const json = await res.json();
+    setUpdatingUrls(false);
+    if (!res.ok) {
+      setMsg(`❌ ${json.error || 'Erreur mise à jour URLs Google Ads'}`);
+      return;
+    }
+    const r = json.report || {};
+    const warnText = r.warnings?.length ? ` (Alertes : ${r.warnings.join(' • ')})` : '';
+    setMsg(
+      `✅ URLs Google Ads mises à jour vers /reservation-en-ligne/entretien-climatisation-preventive : ${r.updatedAds || 0} annonce(s) RSA + ${r.updatedSitelinks || 0} lien(s) annexe(s).${warnText}`
+    );
     load();
   };
 
@@ -370,6 +393,7 @@ function GoogleAdsContent() {
   };
 
   const isConnected = oauth.status === 'connected';
+  const needsUrlMigration = proposals.some((p) => (p.target_url || '').includes('/reservation-en-ligne/preventive'));
 
   return (
     <div>
@@ -427,6 +451,29 @@ function GoogleAdsContent() {
               }}
             >
               <RefreshCw size={15} /> {syncingLive ? 'Synchro...' : 'Synchroniser Google Ads'}
+            </button>
+          )}
+
+          {isConnected && needsUrlMigration && (
+            <button
+              type="button"
+              onClick={handleUpdateLandingUrls}
+              disabled={updatingUrls}
+              style={{
+                padding: '0.6rem 1rem',
+                borderRadius: '0.6rem',
+                border: 'none',
+                background: '#0091DA',
+                color: '#FFF',
+                fontWeight: 800,
+                fontSize: '0.83rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              🔗 {updatingUrls ? 'Mise à jour...' : 'Mettre à jour URLs Ads (nouvelle page)'}
             </button>
           )}
 

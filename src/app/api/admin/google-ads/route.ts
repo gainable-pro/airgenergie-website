@@ -1518,5 +1518,173 @@ export async function POST(request: NextRequest) {
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true, report }), ctx);
   }
 
+  // ---------------------------------------------------------------------------
+  // ACTION 10: Mettre à jour toutes les URLs de la campagne live (RSA + Sitelinks)
+  // vers la nouvelle page dédiée /reservation-en-ligne/entretien-climatisation-preventive
+  // ---------------------------------------------------------------------------
+  if (action === 'update_landing_urls') {
+    const adsAuth = await getGoogleAdsAccessToken(ctx.db);
+    if (!adsAuth) {
+      return NextResponse.json({ error: 'Compte Google Ads non connecté.' }, { status: 400 });
+    }
+
+    const OLD_PATH = '/reservation-en-ligne/preventive';
+    const NEW_PATH = '/reservation-en-ligne/entretien-climatisation-preventive';
+    const NEW_FULL_URL = `https://www.airgenergie.fr${NEW_PATH}`;
+
+    const headers = buildGoogleAdsHeaders(adsAuth);
+    const { data: latestProp } = await ctx.db
+      .from('am_ads_proposals')
+      .select('id, google_ads_campaign_id')
+      .not('google_ads_campaign_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const campaignId = (latestProp?.google_ads_campaign_id || '24616223923').replace(/[^0-9]/g, '');
+
+    const report = {
+      updatedAds: 0,
+      updatedSitelinks: 0,
+      newUrl: NEW_FULL_URL,
+      warnings: [] as string[],
+    };
+
+    // 1. Mettre à jour les annonces RSA (création identique avec nouvelle URL + mise en veille de l'ancienne)
+    try {
+      const adSearchRes = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:search`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            query: `SELECT ad_group.resource_name, ad_group_ad.resource_name, ad_group_ad.status, ad_group_ad.ad.id, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.ad.responsive_search_ad.path1, ad_group_ad.ad.responsive_search_ad.path2 FROM ad_group_ad WHERE campaign.id = ${campaignId} AND ad_group_ad.ad.type = 'RESPONSIVE_SEARCH_AD' AND ad_group_ad.status != 'REMOVED'`,
+          }),
+        }
+      );
+      if (adSearchRes.ok) {
+        const adJson = await adSearchRes.json();
+        for (const item of adJson.results || []) {
+          const finalUrls: string[] = item.adGroupAd?.ad?.finalUrls || [];
+          const needsUpdate = finalUrls.some((u) => u.includes(OLD_PATH) && !u.includes(NEW_PATH));
+          if (!needsUpdate) continue;
+
+          const rsa = item.adGroupAd?.ad?.responsiveSearchAd;
+          if (!rsa?.headlines?.length || !rsa?.descriptions?.length) continue;
+
+          const newFinalUrls = finalUrls.map((u) => u.replace(OLD_PATH, NEW_PATH));
+          const mutRes = await fetch(
+            `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/adGroupAds:mutate`,
+            {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                operations: [
+                  {
+                    create: {
+                      adGroup: item.adGroup.resourceName,
+                      status: item.adGroupAd.status,
+                      ad: {
+                        finalUrls: newFinalUrls,
+                        responsiveSearchAd: {
+                          headlines: rsa.headlines.map((h: { text: string; pinnedField?: string }) => ({
+                            text: h.text,
+                            ...(h.pinnedField ? { pinnedField: h.pinnedField } : {}),
+                          })),
+                          descriptions: rsa.descriptions.map((d: { text: string; pinnedField?: string }) => ({
+                            text: d.text,
+                            ...(d.pinnedField ? { pinnedField: d.pinnedField } : {}),
+                          })),
+                          ...(rsa.path1 ? { path1: rsa.path1 } : {}),
+                          ...(rsa.path2 ? { path2: rsa.path2 } : {}),
+                        },
+                      },
+                    },
+                  },
+                  {
+                    update: {
+                      resourceName: item.adGroupAd.resourceName,
+                      status: 'PAUSED',
+                    },
+                    updateMask: 'status',
+                  },
+                ],
+              }),
+            }
+          );
+          if (mutRes.ok) {
+            report.updatedAds++;
+          } else {
+            report.warnings.push(`Annonce RSA : ${extractGoogleAdsError(await mutRes.text())}`);
+          }
+        }
+      } else {
+        report.warnings.push(`Lecture annonces RSA : ${extractGoogleAdsError(await adSearchRes.text())}`);
+      }
+    } catch (e) {
+      report.warnings.push(`Annonces RSA : ${e instanceof Error ? e.message : 'erreur'}`);
+    }
+
+    // 2. Mettre à jour tous les liens annexes (Sitelinks) de la campagne
+    try {
+      const slSearchRes = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:search`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            query: `SELECT campaign_asset.resource_name, asset.resource_name, asset.final_urls, asset.sitelink_asset.link_text FROM campaign_asset WHERE campaign.id = ${campaignId} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status != 'REMOVED'`,
+          }),
+        }
+      );
+      if (slSearchRes.ok) {
+        const slJson = await slSearchRes.json();
+        const slOps: Array<Record<string, unknown>> = [];
+        for (const item of slJson.results || []) {
+          const urls: string[] = item.asset?.finalUrls || [];
+          const needsUpdate = urls.some((u) => u.includes(OLD_PATH) && !u.includes(NEW_PATH));
+          if (!needsUpdate) continue;
+          slOps.push({
+            update: {
+              resourceName: item.asset.resourceName,
+              finalUrls: urls.map((u) => u.replace(OLD_PATH, NEW_PATH)),
+            },
+            updateMask: 'final_urls',
+          });
+        }
+        if (slOps.length > 0) {
+          const slMutRes = await fetch(
+            `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/assets:mutate`,
+            {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ operations: slOps }),
+            }
+          );
+          if (slMutRes.ok) {
+            report.updatedSitelinks = slOps.length;
+          } else {
+            report.warnings.push(`Sitelinks : ${extractGoogleAdsError(await slMutRes.text())}`);
+          }
+        }
+      } else {
+        report.warnings.push(`Lecture sitelinks : ${extractGoogleAdsError(await slSearchRes.text())}`);
+      }
+    } catch (e) {
+      report.warnings.push(`Sitelinks : ${e instanceof Error ? e.message : 'erreur'}`);
+    }
+
+    // 3. Synchroniser am_ads_proposals dans Supabase
+    if (report.warnings.length === 0) {
+      await ctx.db
+        .from('am_ads_proposals')
+        .update({ target_url: NEW_FULL_URL })
+        .like('target_url', `%${OLD_PATH}%`);
+    }
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'UPDATE_LANDING_URLS', 'am_ads_proposals', campaignId, report);
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, report }), ctx);
+  }
+
   return NextResponse.json({ error: 'Action invalide' }, { status: 400 });
 }
