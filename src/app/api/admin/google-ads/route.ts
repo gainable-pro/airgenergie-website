@@ -318,6 +318,8 @@ async function syncGoogleAdsMetricsNow(
   db: Parameters<typeof logAdminAudit>[0],
   adsAuth: { accessToken: string; customerId: string; projectId: string }
 ): Promise<{ ok: boolean; syncedRows: number; error?: string }> {
+  const todayParis = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const gaqlQuery = `
     SELECT
       campaign.id,
@@ -332,7 +334,7 @@ async function syncGoogleAdsMetricsNow(
     FROM campaign
     WHERE campaign.status != 'REMOVED'
       AND campaign.advertising_channel_type = 'SEARCH'
-      AND segments.date DURING LAST_30_DAYS
+      AND segments.date BETWEEN '${thirtyDaysAgo}' AND '${todayParis}'
   `;
 
   const res = await fetch(
@@ -561,7 +563,7 @@ export async function POST(request: NextRequest) {
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
   }
 
-  // 2. Synchronisation GAQL en direct des campagnes existantes sur le compte Google Ads
+  // 2. Synchronisation GAQL en direct des campagnes existantes sur le compte Google Ads (inclut AUJOURD'HUI)
   if (body.action === 'sync_live_campaigns') {
     const adsAuth = await getGoogleAdsAccessContext(ctx.db);
     if (!adsAuth) {
@@ -571,135 +573,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const gaqlQuery = `
-      SELECT
-        campaign.id,
-        campaign.name,
-        campaign.status,
-        segments.date,
-        metrics.impressions,
-        metrics.clicks,
-        metrics.cost_micros,
-        metrics.conversions,
-        metrics.conversions_value
-      FROM campaign
-      WHERE campaign.status != 'REMOVED'
-        AND campaign.advertising_channel_type = 'SEARCH'
-        AND segments.date DURING LAST_30_DAYS
-    `;
-
-    const res = await fetch(
-      `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:searchStream`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${adsAuth.accessToken}`,
-          'Content-Type': 'application/json',
-          'x-goog-user-project': adsAuth.projectId,
-        },
-        body: JSON.stringify({ query: gaqlQuery }),
-      }
-    );
-
-    if (!res.ok) {
-      const txt = await res.text();
-      return NextResponse.json({ error: `Erreur API Google Ads (${res.status}) : ${extractGoogleAdsError(txt)}` }, { status: 400 });
+    const syncRes = await syncGoogleAdsMetricsNow(ctx.db, adsAuth);
+    if (!syncRes.ok) {
+      return NextResponse.json({ error: syncRes.error || 'Erreur API Google Ads' }, { status: 400 });
     }
-
-    const batches = await res.json();
-    let syncedRows = 0;
-    for (const batch of Array.isArray(batches) ? batches : []) {
-      for (const row of batch.results || []) {
-        await ctx.db.from('am_ads_metrics_daily').upsert(
-          {
-            metric_date: row.segments?.date || new Date().toISOString().slice(0, 10),
-            campaign_id: String(row.campaign?.id || 'unknown'),
-            campaign_name: String(row.campaign?.name || 'Campagne Google Ads'),
-            campaign_status: String(row.campaign?.status || 'PAUSED'),
-            impressions: Number(row.metrics?.impressions || 0),
-            clicks: Number(row.metrics?.clicks || 0),
-            cost_eur: Math.round((Number(row.metrics?.costMicros || 0) / 1e6) * 100) / 100,
-            conversions: Number(row.metrics?.conversions || 0),
-            conversion_value_eur: Number(row.metrics?.conversionsValue || 0),
-            device: 'ALL',
-            is_real_api_data: true,
-            synced_at: new Date().toISOString(),
-          },
-          { onConflict: 'metric_date,campaign_id,device' }
-        );
-        syncedRows++;
-      }
-    }
-
-    // Fallback : si une campagne vient d'être créée/activée aujourd'hui avec 0 impression, remonter quand même son statut live
-    if (syncedRows === 0) {
-      const liveStatusRes = await fetch(
-        `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:searchStream`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${adsAuth.accessToken}`,
-            'Content-Type': 'application/json',
-            'x-goog-user-project': adsAuth.projectId,
-          },
-          body: JSON.stringify({
-            query: `
-              SELECT
-                campaign.id,
-                campaign.name,
-                campaign.status,
-                metrics.impressions,
-                metrics.clicks,
-                metrics.cost_micros,
-                metrics.conversions,
-                metrics.conversions_value
-              FROM campaign
-              WHERE campaign.status != 'REMOVED'
-                AND campaign.advertising_channel_type = 'SEARCH'
-                AND segments.date DURING TODAY
-            `,
-          }),
-        }
-      );
-
-      if (liveStatusRes.ok) {
-        const liveBatches = await liveStatusRes.json();
-        const todayIso = new Date().toISOString().slice(0, 10);
-        for (const batch of Array.isArray(liveBatches) ? liveBatches : []) {
-          for (const row of batch.results || []) {
-            await ctx.db.from('am_ads_metrics_daily').upsert(
-              {
-                metric_date: todayIso,
-                campaign_id: String(row.campaign?.id || 'unknown'),
-                campaign_name: String(row.campaign?.name || 'Campagne Google Ads'),
-                campaign_status: String(row.campaign?.status || 'PAUSED'),
-                impressions: Number(row.metrics?.impressions || 0),
-                clicks: Number(row.metrics?.clicks || 0),
-                cost_eur: Math.round((Number(row.metrics?.costMicros || 0) / 1e6) * 100) / 100,
-                conversions: Number(row.metrics?.conversions || 0),
-                conversion_value_eur: Number(row.metrics?.conversionsValue || 0),
-                device: 'ALL',
-                is_real_api_data: true,
-                synced_at: new Date().toISOString(),
-              },
-              { onConflict: 'metric_date,campaign_id,device' }
-            );
-            syncedRows++;
-          }
-        }
-      }
-    }
-
-    await ctx.db
-      .from('am_oauth_connections')
-      .update({ last_synced_at: new Date().toISOString() })
-      .eq('provider', 'google_ads');
 
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SYNC_GOOGLE_ADS_LIVE', 'am_ads_metrics_daily', null, {
-      syncedRows,
+      syncedRows: syncRes.syncedRows,
     });
 
-    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, syncedRows }), ctx);
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, syncedRows: syncRes.syncedRows }), ctx);
   }
 
   // 3. Kill-Switch d'urgence
