@@ -90,7 +90,7 @@ const SERVICES_CATALOG: Record<string, ServiceData> = {
     name: 'Entretien climatisation préventif',
     price: 156,
     duration: '45 min',
-    image: '/images/split-mural.png',
+    image: '/images/hero-technician-ac.png',
     subtitle: 'Forfait standard pour 1 unité (Mono-split) • Idéal pour l\'entretien périodique',
     desc: 'Contrôle des performances et prise de température, nettoyage de l\'unité intérieure au ClimWasher avec produit bactéricide et virucide, vérification du groupe extérieur (vibrations et bon fonctionnement), conseils d\'utilisation et contrôle final du regain de performance.',
     details: [
@@ -728,7 +728,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
             <div style={{ flex: '1 1 260px', minWidth: 0, width: '100%', maxWidth: '420px', position: 'relative', height: '200px', borderRadius: '1rem', overflow: 'hidden', boxShadow: '0 14px 28px rgba(0,0,0,0.16)' }}>
-              <Image src={data.image} alt={data.name} fill style={{ objectFit: 'cover' }} priority />
+              <Image src={data.image} alt={data.name} fill style={{ objectFit: 'cover', objectPosition: 'center 20%' }} priority />
             </div>
           </div>
         </div>

@@ -52,7 +52,7 @@ const DETAILED_SERVICES = [
     name: 'Entretien climatisation préventif',
     price: 156,
     duration: '45 min',
-    image: '/images/split-mural.png',
+    image: '/images/hero-technician-ac.png',
     subtitle: 'Forfait standard pour 1 unité (Mono-split) • Recommandé',
     isRecommended: true,
     desc: 'Contrôle des performances et prise de température, nettoyage de l\'unité intérieure au ClimWasher avec produit bactéricide et virucide, vérification du groupe extérieur (vibrations et bon fonctionnement), conseils d\'utilisation et contrôle final du regain de performance.',
