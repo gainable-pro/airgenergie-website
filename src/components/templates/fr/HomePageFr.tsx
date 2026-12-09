@@ -384,7 +384,7 @@ export default function HomePageFr() {
                     <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Climatisation Mono-Split Préventif</td>
                     <td style={{ padding: '0.9rem 1.25rem', color: 'var(--text-gray)' }}>Désinfection biocide, unité int./ext., contrôle fluide &amp; attestation Cerfa</td>
                     <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A', whiteSpace: 'nowrap' }}>156&nbsp;€&nbsp;TTC</td>
-                    <td style={{ padding: '0.9rem 1.25rem', whiteSpace: 'nowrap' }}><Link href="/reservation-en-ligne/preventive" style={{ color: 'var(--primary-blue)', fontWeight: '600', whiteSpace: 'nowrap' }}>Réserver en ligne →</Link></td>
+                    <td style={{ padding: '0.9rem 1.25rem', whiteSpace: 'nowrap' }}><Link href="/reservation-en-ligne/entretien-climatisation-preventive" style={{ color: 'var(--primary-blue)', fontWeight: '600', whiteSpace: 'nowrap' }}>Réserver en ligne →</Link></td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
                     <td style={{ padding: '0.9rem 1.25rem', fontWeight: '700', color: '#0F172A' }}>Entretien Curatif Vapeur Sèche 100&nbsp;°C</td>

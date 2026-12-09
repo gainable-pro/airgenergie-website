@@ -138,7 +138,7 @@ export default function EntretienPageFr() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1.5rem', marginBottom: '2.5rem' }}>
             {[
-              { title: 'Climatisation Mono-Split (Préventif)', price: '156 € TTC', desc: 'Entretien annuel réglementaire d’une unité murale + groupe extérieur avec Cerfa.', href: '/reservation-en-ligne/preventive' },
+              { title: 'Climatisation Mono-Split (Préventif)', price: '156 € TTC', desc: 'Entretien annuel réglementaire d’une unité murale + groupe extérieur avec Cerfa.', href: '/reservation-en-ligne/entretien-climatisation-preventive' },
               { title: 'Nettoyage Curatif Vapeur 100°C', price: '192 € TTC', desc: 'Recommandé en cas de mauvaises odeurs, moisissures visibles ou allergies respiratoires.', href: '/reservation-en-ligne/curative' },
               { title: 'Multi-Split (Bi-Split & Tri-Split)', price: '270 € / 380 € TTC', desc: 'Maintenance groupée de 2 ou 3 unités intérieures reliées à un groupe extérieur unique.', href: '/reservation-en-ligne/double-split' },
               { title: 'Climatisation Gainable & Airzone', price: '220 € TTC', desc: 'Inspection du plénum en combles, nébulisation bactéricide des gaines et contrôle registres.', href: '/reservation-en-ligne/gainable' },

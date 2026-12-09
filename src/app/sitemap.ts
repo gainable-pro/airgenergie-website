@@ -5,7 +5,7 @@ import { getPublishedPosts } from '@/lib/blog-public';
 
 export const revalidate = 3600;
 
-const LAST_CONTENT_UPDATE = new Date('2026-12-08T00:00:00Z');
+const LAST_CONTENT_UPDATE = new Date('2026-12-09T20:00:00Z');
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const baseUrl = CANONICAL_DOMAIN;
@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Static pillar pages
     const routes: MetadataRoute.Sitemap = [
         { route: '', freq: 'weekly' as const, priority: 1.0 },
+        { route: '/reservation-en-ligne/entretien-climatisation-preventive', freq: 'weekly' as const, priority: 0.98 },
         { route: '/reservation-en-ligne', freq: 'weekly' as const, priority: 0.95 },
         { route: '/entretien', freq: 'monthly' as const, priority: 0.85 },
         { route: '/climatisation', freq: 'monthly' as const, priority: 0.9 },
@@ -29,9 +30,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority,
     }));
 
-    // Dedicated booking / maintenance service pages
+    // Dedicated booking / maintenance service pages (canonical slugs only)
     const serviceDetailRoutes: MetadataRoute.Sitemap = [
-        'preventive', 'curative', 'double-split', 'tri-split', 'gainable',
+        'curative', 'double-split', 'tri-split', 'gainable',
         'console', 'cassette', 'vrv', 'thermodynamique', 'pac-air-eau',
         'reprogrammation-thermostat', 'entretien-vmc', 'diagnostic', 'devis',
     ].map((service) => ({
