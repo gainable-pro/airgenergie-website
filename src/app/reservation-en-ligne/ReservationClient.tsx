@@ -55,14 +55,14 @@ const DETAILED_SERVICES = [
     image: '/images/split-mural.png',
     subtitle: 'Forfait standard pour 1 unité (Mono-split) • Recommandé',
     isRecommended: true,
-    desc: 'Assurez l\'efficacité de votre climatisation, économisez de l\'énergie et assainissez votre air selon les réglementations.',
+    desc: 'Contrôle des performances et prise de température, nettoyage de l\'unité intérieure au ClimWasher avec produit bactéricide et virucide, vérification du groupe extérieur (vibrations et bon fonctionnement), conseils d\'utilisation et contrôle final du regain de performance.',
     details: [
-      'Nettoyage des filtres à air et de la carrosserie intérieure',
-      'Désinfection de l\'évaporateur (bactéricide & fongicide certifié)',
-      'Nettoyage de l\'échangeur extérieur et de son hélice',
-      'Contrôle de la charge de fluide frigorigène (pressions)',
-      'Vérification du débit d\'air et du delta de température',
-      'Délivrance de l\'attestation d\'entretien légale obligatoire'
+      'Contrôle des performances et prise de température (soufflage / reprise)',
+      'Nettoyage de l\'unité intérieure au ClimWasher avec produit bactéricide et virucide',
+      'Vérification du groupe extérieur (vibrations, hélice et bon fonctionnement)',
+      'Conseils personnalisés d\'utilisation et d\'optimisation',
+      'Dernier contrôle et validation du regain de performance',
+      'Délivrance de l\'attestation d\'entretien légale obligatoire (Cerfa)'
     ]
   },
   {

@@ -92,14 +92,14 @@ const SERVICES_CATALOG: Record<string, ServiceData> = {
     duration: '45 min',
     image: '/images/split-mural.png',
     subtitle: 'Forfait standard pour 1 unité (Mono-split) • Idéal pour l\'entretien périodique',
-    desc: 'Assurez l\'efficacité de votre climatisation, économisez de l\'énergie et assainissez votre air selon les réglementations.',
+    desc: 'Contrôle des performances et prise de température, nettoyage de l\'unité intérieure au ClimWasher avec produit bactéricide et virucide, vérification du groupe extérieur (vibrations et bon fonctionnement), conseils d\'utilisation et contrôle final du regain de performance.',
     details: [
-      'Nettoyage des filtres à air et de la carrosserie intérieure',
-      'Désinfection de l\'évaporateur (bactéricide & fongicide certifié)',
-      'Nettoyage de l\'échangeur extérieur et de son hélice',
-      'Contrôle de la charge de fluide frigorigène (pressions)',
-      'Vérification du débit d\'air et du delta de température',
-      'Délivrance de l\'attestation d\'entretien légale obligatoire'
+      'Contrôle des performances et prise de température (soufflage / reprise)',
+      'Nettoyage de l\'unité intérieure au ClimWasher avec produit bactéricide et virucide',
+      'Vérification du groupe extérieur (vibrations, hélice et bon fonctionnement)',
+      'Conseils personnalisés d\'utilisation et d\'optimisation',
+      'Dernier contrôle et validation du regain de performance',
+      'Délivrance de l\'attestation d\'entretien légale obligatoire (Cerfa)'
     ],
     conseilsTitle: 'L\'avis de l\'expert : Pourquoi entretenir sa climatisation chaque année ?',
     conseilsContent: 'L\'accumulation de poussière sur l\'évaporateur d\'un climatiseur split gêne l\'échange thermique. L\'appareil doit travailler plus pour rafraîchir ou chauffer, ce qui augmente votre facture d\'électricité de 20% à 30%. De plus, l\'humidité dans le bac à condensats favorise la prolifération de moisissures qui se diffusent dans l\'air intérieur. Un entretien préventif régulier dans toutes les Bouches-du-Rhône (rayon de 70 km) élimine ces risques pour votre santé et votre budget.',

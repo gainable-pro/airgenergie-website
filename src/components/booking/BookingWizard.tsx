@@ -9,7 +9,7 @@ import { captureAndGetAttribution, getStoredConsent, trackFunnelStep } from '@/l
 const MAINTENANCE_SERVICES = [
   { id: 'devis', name: 'Étude & Devis d\'installation', price: 0, duration: '45 min', desc: 'Déplacement gratuit pour étudier votre projet d\'installation de climatisation ou pompe à chaleur.' },
   { id: 'diagnostic', name: 'Diagnostic & Rapport de panne', price: 100, duration: '45 min', desc: 'Recherche de panne, diagnostic technique et devis de réparation.' },
-  { id: 'preventive', name: 'Entretien de climatisation préventif', price: 156, duration: '45 min', desc: 'Nettoyage des filtres, désinfection de l\'unité intérieure, vérification de pression, nettoyage échangeur extérieur (1 unité).' },
+  { id: 'preventive', name: 'Entretien de climatisation préventif', price: 156, duration: '45 min', desc: 'Contrôle des performances et prise de température, nettoyage de l\'unité intérieure au ClimWasher avec produit bactéricide et virucide, vérification du groupe extérieur (vibrations et bon fonctionnement), conseils d\'utilisation et contrôle final du regain de performance.' },
   { id: 'curative', name: 'Entretien de climatisation Curatif ++++', price: 192, duration: '1 h', desc: 'Nettoyage en profondeur avec turbine, dégraissage, traitement fongicide complet et désinfection contre les odeurs/bactéries.' },
   { id: 'double-split', name: 'Double-split Entretien de climatisation', price: 270, duration: '2 h', desc: 'Nettoyage et contrôle complet pour une installation bi-split (2 unités intérieures, 1 groupe extérieur).' },
   { id: 'tri-split', name: 'Tri-split Entretien de climatisation', price: 380, duration: '2 h', desc: 'Nettoyage et contrôle complet pour une installation tri-split (3 unités intérieures, 1 groupe extérieur).' },
