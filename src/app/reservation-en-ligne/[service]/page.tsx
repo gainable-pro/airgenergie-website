@@ -738,20 +738,26 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
       <section id="reserve" style={{ padding: '2.25rem 0 3rem', background: 'white', borderBottom: '1px solid #E2E8F0' }}>
         <div className="container">
           <div style={{ textAlign: 'center', maxWidth: '800px', margin: '0 auto 1.5rem' }}>
-            <span style={{
-              fontSize: '0.8rem',
-              fontWeight: '700',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: '#059669',
-              background: '#ECFDF5',
-              padding: '0.35rem 0.9rem',
-              borderRadius: '2rem',
-              display: 'inline-block',
-              marginBottom: '0.65rem'
-            }}>
-              ⭐ Plus de 200 avis 5 étoiles • Réservation immédiate
-            </span>
+            <a
+              href="https://share.google/sLKMxADrGA36sYOhR"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                fontSize: '0.82rem',
+                fontWeight: '700',
+                color: '#059669',
+                background: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+                padding: '0.45rem 1rem',
+                borderRadius: '2rem',
+                display: 'inline-block',
+                marginBottom: '0.75rem',
+                textDecoration: 'none',
+                lineHeight: 1.4,
+              }}
+            >
+              ⭐ Besoin d&apos;être rassuré ? Consultez nos 211 avis clients 5★ sur Google ↗
+            </a>
             <h2 style={{ fontSize: 'clamp(1.5rem, 4vw, 2.1rem)', color: '#0F172A', fontWeight: '800', marginBottom: '0.5rem' }}>
               Choisissez vos unités, votre date &amp; créneau
             </h2>
