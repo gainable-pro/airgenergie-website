@@ -227,7 +227,7 @@ export const STATIC_BLOG_GUIDES: BlogPostWithCategory[] = [
 </ul>
 
 <h2>Pourquoi faire une visite annuelle dans les Bouches-du-Rhône ?</h2>
-<p>Si le seuil légal est fixé à 2 ans, une climatisation utilisée été comme hiver à <a href="/miramas">Miramas</a>, <a href="/salon-de-provence">Salon-de-Provence</a>, <a href="/aix-en-provence">Aix-en-Provence</a> ou <a href="/marseille">Marseille</a> brasse des milliers de mètres cubes d'air chargés en poussières fines et pollens portés par le Mistral. Un passage annuel à <a href="/reservation-en-ligne/preventive"><strong>156 € TTC</strong></a> maintient la qualité d'air intérieur et la longévité du matériel (15 à 20 ans).</p>
+<p>Si le seuil légal est fixé à 2 ans, une climatisation utilisée été comme hiver à <a href="/miramas/entretien">Miramas</a>, <a href="/salon-de-provence/entretien">Salon-de-Provence</a>, <a href="/istres/entretien">Istres</a>, <a href="/aix-en-provence/entretien">Aix-en-Provence</a> ou <a href="/marseille/entretien">Marseille</a> brasse des milliers de mètres cubes d'air chargés en poussières fines et pollens portés par le Mistral. Un passage annuel à <a href="/reservation-en-ligne/preventive"><strong>156 € TTC</strong></a> maintient la qualité d'air intérieur et la longévité du matériel (15 à 20 ans). Besoin plutôt d'équiper votre logement ? Découvrez nos pages <a href="/salon-de-provence/climatisation">installation climatisation à Salon-de-Provence</a> et <a href="/climatisation">climatisation réversible RGE dans le 13</a>.</p>
 
 <h2>Questions fréquentes sur le Cerfa et le décret 2020-912</h2>
 <h3>Sous quel délai l'attestation est-elle remise ?</h3>

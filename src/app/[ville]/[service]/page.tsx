@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { MapPin, Phone, CheckCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import { CITIES_SLUGS, SERVICES_SLUGS, unslugify, formatServiceName } from '@/lib/seo-data';
+import { getCityData } from '@/data/cities';
 import { getSeoVariations } from '@/lib/spintax';
 import { getSeoAlternates, getSeoDomain } from '@/lib/seo-url';
 
@@ -20,19 +21,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         return { title: "Air G Énergie" };
     }
 
-    const cityName = unslugify(ville);
+    const cityData = getCityData(ville);
+    const cityName = cityData?.name || unslugify(ville);
     const serviceName = formatServiceName(service);
     const spine = getSeoVariations(ville, service);
 
     const alternates = await getSeoAlternates(`/${ville}/${service}`);
 
+    const titleMap: Record<string, string> = {
+        'entretien': `Entretien Clim ${cityName} dès 156€ | Air G Énergie`,
+        'climatisation': `Installateur Clim ${cityName} RGE | Air G Énergie`,
+        'pompe-a-chaleur': `Pompe à Chaleur ${cityName} RGE | Air G Énergie`,
+        'gainable': `Clim Gainable ${cityName} Airzone | Air G Énergie`,
+        'drv-cta': `Clim Pro VRV/DRV ${cityName} | Air G Énergie`,
+    };
+    const customTitle = titleMap[service] || `${serviceName} ${cityName} | Air G Énergie`;
+
     const isEntretien = service === 'entretien';
-    const customTitle = isEntretien
-        ? `Entretien Clim à ${cityName} dès 156€ TTC | RDV 48h`
-        : `${serviceName} à ${cityName} | Artisan RGE Air G Énergie`;
     const customDesc = isEntretien
-        ? `Entretien climatisation, gainable et PAC à ${cityName} dès 156€ TTC. Désinfection biocide, contrôle fluide et attestation Cerfa. Réservez en ligne sous 48h.`
-        : spine.heroSubtitle.substring(0, 155);
+        ? `Entretien climatisation, gainable et PAC à ${cityName} dès 156€ TTC. Désinfection biocide, contrôle fluide et attestation Cerfa (Décret 2020-912). RDV en ligne sous 48h.`
+        : `Installation et dépannage ${serviceName.toLowerCase()} à ${cityName} par Air G Énergie, artisan certifié RGE QualiPAC. Daikin, Mitsubishi, Airzone. Étude thermique & devis gratuit sous 48h.`;
 
     return {
         title: customTitle,
@@ -57,19 +65,53 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
         return notFound();
     }
 
-    const cityName = unslugify(ville);
+    const cityData = getCityData(ville);
+    const cityName = cityData?.name || unslugify(ville);
     const serviceName = formatServiceName(service);
     const spine = getSeoVariations(ville, service);
 
+    const h1Map: Record<string, string> = {
+        'entretien': `Entretien Climatisation & Pompe à Chaleur à ${cityName}`,
+        'climatisation': `Installation Climatisation Réversible RGE à ${cityName}`,
+        'pompe-a-chaleur': `Installation Pompe à Chaleur Air/Eau RGE à ${cityName}`,
+        'gainable': `Installation Climatisation Gainable Airzone à ${cityName}`,
+        'drv-cta': `Climatisation Tertiaire VRV / DRV & CTA à ${cityName}`,
+    };
+    const exactH1 = h1Map[service] || spine.heroTitle;
+
     const domain = await getSeoDomain();
 
-    // Schema Service + BreadcrumbList (Siège réel Miramas via #organization, ville cible dans areaServed)
+    // Schema Service + BreadcrumbList + FAQPage (Siège réel Miramas via #organization, ville cible dans areaServed)
+    const localFaqItems = service === 'entretien'
+        ? [
+            {
+                q: `Quel est le prix d'un entretien de climatisation à ${cityName} ?`,
+                a: `Chez Air G Énergie, l'entretien préventif mono-split à ${cityName} est à 156 € TTC, le curatif vapeur 100 °C à 192 € TTC, le gainable à 220 € TTC et la pompe à chaleur Air/Eau à 270 € TTC, déplacement et attestation Cerfa (Décret 2020-912) inclus.`
+            },
+            {
+                q: `Sous quel délai intervenez-vous pour entretenir une climatisation à ${cityName} ?`,
+                a: `Basés à Miramas (Bouches-du-Rhône), nos techniciens frigoristes certifiés interviennent sous 48h à ${cityName}. Vous pouvez réserver votre créneau directement en ligne sur www.airgenergie.fr/reservation-en-ligne.`
+            },
+            {
+                q: `Remettez-vous une attestation d'entretien officielle à ${cityName} ?`,
+                a: `Oui. Chaque visite d'entretien à ${cityName} donne lieu à la remise immédiate de l'attestation officielle conforme au Décret n° 2020-912, exigée par les assurances et les constructeurs (Daikin, Mitsubishi Electric, Toshiba, Hitachi, Atlantic).`
+            },
+            ...(cityData?.faq?.slice(0, 2) || [])
+        ]
+        : [
+            {
+                q: `Qui choisir pour installer une climatisation ou PAC RGE à ${cityName} ?`,
+                a: `Air G Énergie (SARL, SIREN 909 266 256, basée à Miramas) est un artisan frigoriste certifié RGE QualiPAC et titulaire de l'attestation de capacité fluides frigorigènes. Nous intervenons à ${cityName} pour l'étude thermique gratuite, la pose et la mise en service sans sous-traitance.`
+            },
+            ...(cityData?.faq?.slice(0, 4) || [])
+        ];
+
     const schemaCityService = {
         "@context": "https://schema.org",
         "@graph": [
             {
                 "@type": "Service",
-                "name": `${serviceName} à ${cityName} — Air G Énergie`,
+                "name": `${exactH1} — Air G Énergie`,
                 "serviceType": serviceName,
                 "url": `${domain}/${ville}/${service}`,
                 "provider": { "@id": `${domain}/#organization` },
@@ -85,7 +127,18 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
                     { "@type": "ListItem", "position": 2, "name": cityName, "item": `${domain}/${ville}` },
                     { "@type": "ListItem", "position": 3, "name": serviceName, "item": `${domain}/${ville}/${service}` }
                 ]
-            }
+            },
+            ...(localFaqItems.length > 0 ? [{
+                "@type": "FAQPage",
+                "mainEntity": localFaqItems.map((item) => ({
+                    "@type": "Question",
+                    "name": item.q,
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": item.a
+                    }
+                }))
+            }] : [])
         ]
     };
 
@@ -134,7 +187,7 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
                         <span style={{ textTransform: 'uppercase', fontWeight: 'bold', fontSize: '0.9rem' }}>Zone d'intervention : {cityName}</span>
                     </div>
                     <h1 style={{ color: 'white', fontSize: 'clamp(1.8rem, 5vw, 2.5rem)', marginBottom: '1.5rem', maxWidth: '800px', lineHeight: '1.2' }}>
-                        {spine.heroTitle}
+                        {exactH1}
                     </h1>
                     <p style={{ maxWidth: '700px', fontSize: '1.125rem', color: 'rgba(255,255,255,0.95)', marginBottom: '2rem', lineHeight: '1.7' }}>
                         {spine.heroSubtitle}
@@ -156,13 +209,28 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
                 </div>
             </section>
 
-            {/* Spintax Content Section */}
+            {/* Spintax + GEO Citable Content Section */}
             <section className="section-padding" style={{ background: 'white' }}>
                 <div className="container" style={{ maxWidth: '900px' }}>
+                    {/* Bloc Réponse Directe GEO (55 mots — citable tel quel par ChatGPT / AI Overviews) */}
+                    <div style={{ padding: '1.5rem 1.75rem', background: '#EFF6FF', borderRadius: '0.85rem', borderLeft: '5px solid #0091DA', marginBottom: '2rem' }}>
+                        <p style={{ margin: 0, fontSize: '1.02rem', lineHeight: '1.75', color: '#0F172A' }}>
+                            {service === 'entretien' ? (
+                                <>
+                                    <strong>En bref :</strong> Pour l&apos;entretien de votre climatisation ou pompe à chaleur à <strong>{cityName}</strong>, <strong>Air G Énergie</strong> (artisan frigoriste certifié RGE QualiPAC à Miramas, SIREN 909 266 256) intervient sous <strong>48h</strong> dès <strong>156 € TTC</strong> (nettoyage biocide ou vapeur 100 °C, contrôle fluide frigorigène et remise immédiate de l&apos;<strong>attestation Cerfa Décret n° 2020-912</strong>).
+                                </>
+                            ) : (
+                                <>
+                                    <strong>En bref :</strong> Pour votre projet de <strong>{serviceName.toLowerCase()}</strong> à <strong>{cityName}</strong>, <strong>Air G Énergie</strong> (artisan certifié <strong>RGE QualiPAC</strong> à Miramas, garantie décennale) réalise votre étude thermique gratuite sous 48h et pose sans sous-traitance les gammes Daikin, Mitsubishi Electric, Hitachi et Airzone, éligibles aux aides MaPrimeRénov&apos; et CEE.
+                                </>
+                            )}
+                        </p>
+                    </div>
+
                     <div style={{ padding: '2rem', background: '#F8FAFC', borderRadius: '1rem', borderLeft: '5px solid var(--primary-blue)' }}>
                         <h2 style={{ fontSize: '1.8rem', marginBottom: '1rem', color: 'var(--text-dark)' }}>Expertise Locale sur {cityName}</h2>
-                        <p style={{ fontSize: '1.1rem', lineHeight: '1.8', color: 'var(--text-gray)', marginBottom: '2rem' }}>
-                            {spine.geoContext}
+                        <p style={{ fontSize: '1.1rem', lineHeight: '1.8', color: 'var(--text-gray)', marginBottom: '1.5rem' }}>
+                            {cityData ? (service === 'entretien' ? `${cityData.intro} ${cityData.txt_maintenance}` : `${cityData.intro} ${cityData.txt_install}`) : spine.geoContext}
                         </p>
                         
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem' }}>
@@ -194,6 +262,38 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
                         <Link href="/reservation-en-ligne" className="btn btn-primary" style={{ background: '#48BB78', border: 'none', fontWeight: '700' }}>
                             Réserver un créneau en ligne à {cityName} →
                         </Link>
+                    </div>
+
+                    {/* FAQ Locale Visible (alignée avec FAQPage JSON-LD) */}
+                    {localFaqItems.length > 0 && (
+                        <div style={{ marginTop: '2.5rem' }}>
+                            <h2 style={{ fontSize: '1.6rem', color: '#0F172A', fontWeight: '800', marginBottom: '1.25rem' }}>
+                                Questions fréquentes — {serviceName} à {cityName}
+                            </h2>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                {localFaqItems.map((item, idx) => (
+                                    <div key={idx} style={{ padding: '1.25rem 1.5rem', background: '#F8FAFC', borderRadius: '0.75rem', border: '1px solid #E2E8F0' }}>
+                                        <h3 style={{ fontSize: '1.08rem', color: '#0F172A', fontWeight: '700', marginBottom: '0.5rem' }}>{item.q}</h3>
+                                        <p style={{ fontSize: '0.96rem', color: '#475569', lineHeight: '1.7', margin: 0 }}>{item.a}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Maillage Interne Local (Services & Guide Décret 2020-912) */}
+                    <div style={{ marginTop: '2.5rem', padding: '1.5rem', background: '#F8FAFC', borderRadius: '0.85rem', border: '1px solid #E2E8F0' }}>
+                        <h3 style={{ fontSize: '1.1rem', color: '#0F172A', fontWeight: '700', marginBottom: '0.85rem' }}>
+                            Nos autres prestations à {cityName} &amp; guides utiles
+                        </h3>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', fontSize: '0.9rem' }}>
+                            <Link href={`/${ville}`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Hub {cityName}</Link>
+                            {service !== 'entretien' && <Link href={`/${ville}/entretien`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Entretien Clim {cityName}</Link>}
+                            {service !== 'climatisation' && <Link href={`/${ville}/climatisation`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Installation Clim {cityName}</Link>}
+                            {service !== 'gainable' && <Link href={`/${ville}/gainable`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Gainable Airzone {cityName}</Link>}
+                            {service !== 'pompe-a-chaleur' && <Link href={`/${ville}/pompe-a-chaleur`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Pompe à Chaleur {cityName}</Link>}
+                            <Link href="/blog/decret-2020-912-entretien-climatisation-obligatoire-cerfa" style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Guide Décret 2020-912 &amp; Cerfa</Link>
+                        </div>
                     </div>
                 </div>
             </section>

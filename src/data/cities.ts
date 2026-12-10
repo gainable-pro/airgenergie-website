@@ -191,7 +191,9 @@ const generateCityContent = (config: CityConfig, index: number): CityContent => 
     return {
         slug: config.slug,
         name: config.name,
-        metaTitle: `Climatisation à ${config.name} (${config.zip}) – Installation & Dépannage | Air G Énergie`,
+        metaTitle: config.name.length > 16
+            ? `Climatisation ${config.name} (${config.zip}) | Air G Énergie`
+            : `Clim ${config.name} (${config.zip}) – Pose & SAV | Air G Énergie`,
         metaDesc: `Installateur climatisation à ${config.name} : ${config.quartiers}. Intervention rapide (${config.dist}), devis gratuit. ✓ RGE QualiPAC ✓ Décennale. Spécialiste local.`,
         h1: `Votre Installateur de Climatisation à ${config.name}`,
         intro,
@@ -205,7 +207,7 @@ const generateCityContent = (config: CityConfig, index: number): CityContent => 
         h2_reversible: `Pompe à Chaleur Air-Air : Idéal pour ${config.name}`,
         txt_reversible: `Optez pour une climatisation réversible (pompe à chaleur air-air) pour chauffer et rafraîchir votre logement à ${config.name}. Ce système 2-en-1 est particulièrement rentable dans notre région : il divise par 3 votre facture de chauffage en hiver tout en assurant une fraîcheur parfaite lors des canicules estivales. C'est la solution de rénovation énergétique préférée des habitants de ${config.name} pour gagner en confort thermique toute l'année.`,
         h2_gainable: `Climatisation Gainable à ${config.name}`,
-        txt_gainable: `Pour les maisons individuelles à ${config.name}, notamment dans les quartiers résidentiels comme ${config.quartiers.split(',')[0]}, le gainable is la solution premium. Invisible (caché dans les combles), silencieux et performant, il diffuse l'air via des grilles discrètes. Couplé à un système de régulation par zone (Airzone), il permet de choisir la température dans chaque pièce indépendamment.`,
+        txt_gainable: `Pour les maisons individuelles à ${config.name}, notamment dans les quartiers résidentiels comme ${config.quartiers.split(',')[0]}, le gainable est la solution premium. Invisible (caché dans les combles), silencieux et performant, il diffuse l'air via des grilles discrètes. Couplé à un système de régulation par zone (Airzone), il permet de choisir la température dans chaque pièce indépendamment.`,
         h2_maintenance: `Entretien et Dépannage à ${config.name}`,
         txt_maintenance: `Une panne en plein été ? Notre proximité (${config.dist}) nous permet d'intervenir en urgence à ${config.name}. Nous proposons également des contrats d'entretien annuel pour pérenniser votre matériel, assainir l'air intérieur et prévenir les pannes. Un entretien régulier est indispensable pour maintenir les performances énergétiques de votre climatisation.`,
         h2_why_us: `Pourquoi choisir Air G Énergie à ${config.name} ?`,
@@ -217,7 +219,7 @@ const generateCityContent = (config: CityConfig, index: number): CityContent => 
             { q: `Quelles sont vos certifications pour vos travaux à ${config.name} ?`, a: `Nous sommes labellisés 'Les Entreprises Garanties & RGE QualiPAC' et reconnus comme 'Expert Vérifié Gainable.fr'. Toutes nos installations à ${config.name} bénéficient également d'une assurance décennale complète.` },
             { q: `Faites-vous l'entretien des clims non installées par vous à ${config.name} ?`, a: `Oui, nous assurons la maintenance et le dépannage de toutes marques de climatisation à ${config.name}, quelle que soit l'entreprise installatrice d'origine.` },
             { q: `Quel budget pour une clim posée à ${config.name} ?`, a: `Comptez entre 1500€ et 3000€ pour un mono-split, et à partir de 4000€ pour un multi-split ou gainable, selon la complexité. Nous réalisons des devis gratuits et fermes après visite technique à ${config.name}.` },
-            { q: `L'air marin de ${config.name} abîme-t-il les climatisations ?`, a: config.isAirSalin ? `Oui, c'est un factor réel. Nous installons des unités extérieures traitées anticorrosion "Blue Fin" ou équivalent pour résister à l'environnement salin de ${config.name}.` : `Non, ${config.name} est assez éloigné du bord de mer direct pour ne pas subir de corrosion accélérée majeure, mais nous privilégions tout de même du matériel résistant.` },
+            { q: `L'air marin de ${config.name} abîme-t-il les climatisations ?`, a: config.isAirSalin ? `Oui, c'est un facteur réel. Nous installons des unités extérieures traitées anticorrosion "Blue Fin" ou équivalent pour résister à l'environnement salin de ${config.name}.` : `Non, ${config.name} est assez éloigné du bord de mer direct pour ne pas subir de corrosion accélérée majeure, mais nous privilégions tout de même du matériel résistant.` },
             { q: `Quelle marque de climatisation conseillez-vous à ${config.name} ?`, a: `Nous recommandons Daikin, Mitsubishi Electric et Toshiba pour leur fiabilité exceptionnelle et leur SAV performant, parfaitement adaptés au climat exigeant de ${config.name}.` }
         ]
     };
@@ -230,7 +232,7 @@ const generateCityContent = (config: CityConfig, index: number): CityContent => 
 const miramasData: CityContent = {
     slug: "miramas",
     name: "Miramas",
-    metaTitle: "Climatisation à Miramas (13140) – Installation & Dépannage Rapide | Air G Énergie",
+    metaTitle: "Climatisation Miramas (13140) – Pose & SAV | Air G Énergie",
     metaDesc: "Installateur climatisation à Miramas : Gare, Mercure, Vieux-Miramas. Entreprise locale, intervention rapide, devis gratuit sous 24h. ✓ RGE QualiPAC ✓ Garantie décennale",
     h1: "Votre Installateur de Climatisation à Miramas",
     intro: "Basés au cœur de Miramas depuis plusieurs années, nous connaissons parfaitement les spécificités climatiques et architecturales de notre ville. Du quartier de la Gare aux hauteurs du Vieux-Miramas, en passant par Le Mercure et les zones pavillonnaires récentes, Air G Énergie intervient rapidement pour tous vos besoins en climatisation. Notre proximité est votre garantie de réactivité et de service personnalisé.",
@@ -264,7 +266,7 @@ const miramasData: CityContent = {
 const istresData: CityContent = {
     slug: "istres",
     name: "Istres",
-    metaTitle: "Climatisation à Istres (13800) – Installation & Dépannage Rapide | Air G Énergie",
+    metaTitle: "Climatisation Istres (13800) – Pose & SAV | Air G Énergie",
     metaDesc: "Installateur climatisation à Istres : Heures Claires, Ranquet, Centre. Entreprise locale (15 min), intervention rapide. ✓ RGE QualiPAC ✓ Garantie décennale",
     h1: "Votre Installateur de Climatisation à Istres",
     intro: "Voisins d'Istres, nous intervenons quotidiennement sur la commune, des Heures Claires au Ranquet en passant par le centre-ville. Nous connaissons les spécificités de l'habitat istréen et les contraintes liées à la proximité de l'étang.",
@@ -299,8 +301,8 @@ const istresData: CityContent = {
 const salonData: CityContent = {
     slug: "salon-de-provence",
     name: "Salon-de-Provence",
-    metaTitle: "Climatisation à Salon-de-Provence (13300) – Installation & Entretien | Air G Énergie",
-    metaDesc: "Spécialiste climatisation à Salon-de-Provence. Intervention Michelet, Canourgues, Centre. Labellisé RGE QualiPAC, devis gratuit. Installation et dépannage rapide.",
+    metaTitle: "Climatisation Salon-de-Provence (13) | Air G Énergie",
+    metaDesc: "Installateur et entretien climatisation à Salon-de-Provence (13300). Artisan RGE QualiPAC (10 min) : entretien dès 156 € TTC avec Cerfa, pose gainable & PAC, RDV 48h.",
     h1: "Climatisation et Pompe à Chaleur à Salon-de-Provence",
     intro: "À Salon-de-Provence, ville de Nostradamus et de la Patrouille de France, le climat peut être rude, avec un Mistral puissant et des étés très chauds. Air G Énergie vous accompagne pour sécuriser votre confort thermique. Que vous soyez proche du cours Gimon, dans le quartier des Canourgues ou vers Bel-Air, notre équipe technique intervient avec le soin et la rigueur attendus.",
     heroImage: "/images/salon-fontaine-moussue.png",
@@ -334,7 +336,7 @@ const salonData: CityContent = {
 const aixData: CityContent = {
     slug: "aix-en-provence",
     name: "Aix-en-Provence",
-    metaTitle: "Climatisation Aix-en-Provence (13100) – Installation Luxe & Design | Air G Énergie",
+    metaTitle: "Climatisation Aix-en-Provence (13) | Air G Énergie",
     metaDesc: "Installation climatisation haut de gamme à Aix-en-Provence. Spécialiste gainable et PAC design. Centre, Puyricard, Les Milles. Labellisé RGE QualiPAC & Expert Gainable.fr.",
     h1: "Expert Climatisation à Aix-en-Provence",
     intro: "Aix-en-Provence, ville d'eau et d'art, exige des prestations à la hauteur de son standing. Que vous résidiez dans une bastide à Puyricard, un appartement sur le Cours Mirabeau ou une villa moderne à la Duranne, Air G Énergie vous propose des solutions de climatisation alliant haute performance énergétique et discrétion absolue.",
@@ -369,7 +371,7 @@ const aixData: CityContent = {
 const martiguesData: CityContent = {
     slug: "martigues",
     name: "Martigues",
-    metaTitle: "Climatisation Martigues (13500) – La Venise Provençale | Air G Énergie",
+    metaTitle: "Climatisation Martigues (13500) | Air G Énergie",
     metaDesc: "Climatisation à Martigues : Installation résistante air salin. Jonquières, Ferrières, L'Île. Devis gratuit. Labellisé RGE QualiPAC, expert gainable.fr et décennale.",
     h1: "Climatisation et Confort à Martigues",
     intro: "À Martigues, la Venise Provençale, la proximité de l'eau et de l'industrie demande une vraie expertise. L'air peut y être humide et salin. Air G Énergie intervient de Ferrières à Jonquières en passant par l'Île, avec du matériel robuste traité pour résister à ces conditions spécifiques tout en vous offrant un confort thermique optimal.",
@@ -404,7 +406,7 @@ const martiguesData: CityContent = {
 const marseilleData: CityContent = {
     slug: "marseille",
     name: "Marseille",
-    metaTitle: "Climatisation Marseille – Installation Pro & Rapide (13) | Air G Énergie",
+    metaTitle: "Climatisation Marseille (13) – Pose & SAV | Air G Énergie",
     metaDesc: "Installateur climatisation Marseille Nord/Ouest (L'Estaque, St Antoine, 13/14/15/16). Labellisé RGE QualiPAC et expert vérifié Gainable.fr. Dépannage rapide.",
     h1: "Climatisation à Marseille : Secteur Nord & Ouest",
     intro: "Marseille, la cité phocéenne, est une ville bouillonnante où la chaleur peut devenir étouffante. Nous concentrons nos interventions sur les 13ème, 14ème, 15ème et 16ème arrondissements (L'Estaque, Saint-Antoine, Château-Gombert...) pour garantir une réactivité maximale. Nous apportons le calme et la fraîcheur dans votre foyer marseillais.",

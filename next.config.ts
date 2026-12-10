@@ -33,6 +33,11 @@ const nextConfig: NextConfig = {
         destination: '/:slug',
         permanent: true,
       },
+      {
+        source: '/ville/:slug/:path*',
+        destination: '/:slug',
+        permanent: true,
+      },
       // ── Commune hors-département (Hérault 34) retirée de la matrice 13 ──
       {
         source: '/la-grande-motte',
@@ -181,6 +186,11 @@ const nextConfig: NextConfig = {
       { source: '/service-page/entretien-pompe-air-eau-1', destination: '/reservation-en-ligne/pac-air-eau', permanent: true },
       { source: '/service-page/entretien-pompe-a-chaleur-air-eau-1', destination: '/reservation-en-ligne/pac-air-eau', permanent: true },
       { source: '/service-page/:path*', destination: '/reservation-en-ligne', permanent: true },
+
+      // Catch-alls pour les anciens sitemaps dynamiques Wix (supprime les 404 GSC & Bing)
+      { source: '/installation-climatisation/:path*', destination: '/climatisation', permanent: true },
+      { source: '/pompe-a-chaleur/:path*', destination: '/pompe-a-chaleur', permanent: true },
+      { source: '/entretien-climatisation/:path*', destination: '/entretien', permanent: true },
     ];
   },
 };

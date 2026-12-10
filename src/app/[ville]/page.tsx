@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const alternates = await getSeoAlternates(`/${ville}`);
     const cityData = getCityData(ville);
 
-    const title = cityData?.metaTitle || `【Devis Gratuit】 Climatisation Réversible à ${cityName} | Air G Energie`;
+    const title = cityData?.metaTitle || `Climatisation ${cityName} (13) | Air G Énergie`;
     const description = cityData?.metaDesc || `Besoin d'un chauffagiste frigoriste certifié à ${cityName} ? Air G Energie vous accompagne : pompe à chaleur, climatisation réversible, gainable et entretien.`;
 
     return {
