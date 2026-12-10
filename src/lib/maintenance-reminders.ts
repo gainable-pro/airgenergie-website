@@ -47,23 +47,23 @@ const MAINTENANCE_SERVICE_IDS = new Set([
   'console',
   'cassette',
   'pac-air-eau',
-  'ballon-thermodynamique',
+  'thermodynamique',
   'vrv-drv',
   'entretien-vmc',
   'vmc',
 ]);
 
 const SERVICE_LABELS: Record<string, string> = {
-  preventive: 'Entretien de climatisation préventif (dès 156 € TTC)',
+  preventive: 'Entretien de climatisation préventif (156 € TTC)',
   curative: 'Entretien de climatisation curatif vapeur 100°C (192 € TTC)',
   'double-split': 'Entretien climatisation Bi-Split (270 € TTC)',
-  'tri-split': 'Entretien climatisation Tri-Split',
+  'tri-split': 'Entretien climatisation Tri-Split (380 € TTC)',
   'quadri-split': 'Entretien climatisation Quadri-Split',
   gainable: 'Entretien climatisation Gainable & Airzone (220 € TTC)',
   console: 'Entretien climatisation Console',
   cassette: 'Entretien climatisation Cassette',
   'pac-air-eau': 'Entretien Pompe à Chaleur Air/Eau (270 € TTC)',
-  'ballon-thermodynamique': 'Entretien Ballon Thermodynamique',
+  thermodynamique: 'Entretien Ballon Thermodynamique (174 € TTC)',
   'vrv-drv': 'Entretien Système VRV / DRV',
   'entretien-vmc': 'Entretien annuel VMC (230 € TTC)',
 };
@@ -257,10 +257,16 @@ export function buildMaintenanceReminderEmail(
   const originalLabel = eq.equipment_label || 'entretien de climatisation';
 
   // Règle métier : tout curatif bascule automatiquement vers le préventif (sauf override manuel)
+  const rawSlug = normalizeText(eq.recommended_service_id);
+  const normalizedSlug =
+    rawSlug.includes('ballon') || rawSlug.includes('thermo')
+      ? 'thermodynamique'
+      : rawSlug;
+
   const autoServiceSlug = isCurativeToPreventive
     ? 'preventive'
-    : eq.recommended_service_id && MAINTENANCE_SERVICE_IDS.has(normalizeText(eq.recommended_service_id))
-      ? normalizeText(eq.recommended_service_id)
+    : normalizedSlug && MAINTENANCE_SERVICE_IDS.has(normalizedSlug)
+      ? normalizedSlug
       : 'preventive';
 
   const targetServiceSlug =
