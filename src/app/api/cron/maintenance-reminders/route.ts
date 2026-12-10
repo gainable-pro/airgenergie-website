@@ -5,6 +5,7 @@ import {
   buildMaintenanceReminderEmail,
   isEligibleMaintenanceEquipment,
 } from '@/lib/maintenance-reminders';
+import { syncBookingsToEquipments } from '@/lib/maintenance-reminders-server';
 
 /**
  * Cron quotidien automatique (Vercel Cron : tous les jours à 08:00 UTC)
@@ -35,6 +36,9 @@ export async function GET(request: NextRequest) {
   const db = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  // Synchronise automatiquement les nouvelles et anciennes réservations payées avant l'envoi
+  await syncBookingsToEquipments(db);
 
   const [equipmentsRes, customersRes] = await Promise.all([
     db.from('am_customer_equipments').select('*').neq('reminder_status', 'sent'),

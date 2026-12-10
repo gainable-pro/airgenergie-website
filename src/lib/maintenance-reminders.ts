@@ -23,11 +23,13 @@ export interface ReminderCustomerInput {
 
 const EXCLUDED_KEYWORDS = [
   'diagnostic',
+  'diag',
   'rapport de panne',
   'panne',
   'devis',
   'etude thermique',
   'étude thermique',
+  'programmation',
   'reprogrammation',
   'thermostat',
   'depannage',
@@ -45,6 +47,7 @@ const MAINTENANCE_SERVICE_IDS = new Set([
   'console',
   'cassette',
   'pac-air-eau',
+  'ballon-thermodynamique',
   'vrv-drv',
   'entretien-vmc',
   'vmc',
@@ -60,6 +63,7 @@ const SERVICE_LABELS: Record<string, string> = {
   console: 'Entretien climatisation Console',
   cassette: 'Entretien climatisation Cassette',
   'pac-air-eau': 'Entretien Pompe à Chaleur Air/Eau (270 € TTC)',
+  'ballon-thermodynamique': 'Entretien Ballon Thermodynamique',
   'vrv-drv': 'Entretien Système VRV / DRV',
   'entretien-vmc': 'Entretien annuel VMC (230 € TTC)',
 };
@@ -93,7 +97,22 @@ export function isEligibleMaintenanceEquipment(eq: ReminderEquipmentInput): bool
     }
   }
 
-  if (combined.includes('entretien') || combined.includes('maintenance') || combined.includes('preventif') || combined.includes('curatif')) {
+  if (
+    combined.includes('entretien') ||
+    combined.includes('maintenance') ||
+    combined.includes('preventif') ||
+    combined.includes('curatif') ||
+    combined.includes('gainable') ||
+    combined.includes('console') ||
+    combined.includes('split') ||
+    combined.includes('cassette') ||
+    combined.includes('ballon') ||
+    combined.includes('thermodynamique') ||
+    combined.includes('thermo') ||
+    combined.includes('vmc') ||
+    combined.includes('vrv') ||
+    combined.includes('drv')
+  ) {
     return true;
   }
 

@@ -12,10 +12,14 @@ import {
   buildMaintenanceReminderEmail,
   isEligibleMaintenanceEquipment,
 } from '@/lib/maintenance-reminders';
+import { syncBookingsToEquipments } from '@/lib/maintenance-reminders-server';
 
 export async function GET() {
   const ctx = await verifyAdminRequest();
   if (!ctx) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 });
+
+  // Synchronise automatiquement toutes les réservations payées (antérieures + nouvelles) dans l'échéancier
+  await syncBookingsToEquipments(ctx.db);
 
   const [customersRes, equipmentsRes, leadsRes] = await Promise.all([
     ctx.db.from('am_customers').select('*').order('ltv_net_ttc', { ascending: false }),
