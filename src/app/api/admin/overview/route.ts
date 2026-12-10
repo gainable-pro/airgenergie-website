@@ -324,7 +324,7 @@ export async function GET(request: NextRequest) {
     breakdownByCity: Object.values(byCityMap).filter((c) => c.paid > 0).sort((a, b) => b.revenueTTC - a.revenueTTC),
     breakdownByMonth: Object.values(byMonthMap).sort((a, b) => a.month.localeCompare(b.month)),
     funnelCounts,
-    recentBookings: currentBookings.slice(0, 50),
+    recentBookings: currentBookings,
     filterOptions: {
       services: serviceCosts.map((s) => ({ id: s.service_id, name: s.catalog_name, price: s.catalog_price_ttc })),
       cities: citiesAvailable,
