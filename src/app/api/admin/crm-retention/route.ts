@@ -189,15 +189,31 @@ export async function POST(request: NextRequest) {
     for await (const ch of stripe.charges.list({
       limit: 100,
       created: { gte: oneYearAgoUnix },
-      expand: ['data.balance_transaction'],
+      expand: ['data.balance_transaction', 'data.customer'],
     })) {
       scannedCharges++;
       if (!ch.paid || ch.status !== 'succeeded') continue;
       const piId = typeof ch.payment_intent === 'string' ? ch.payment_intent : ch.payment_intent?.id || '';
-      if (seenPaymentIntents.has(ch.id) || (piId && seenPaymentIntents.has(piId))) continue;
+      const stripeCust = ch.customer && typeof ch.customer === 'object' && !('deleted' in ch.customer) ? ch.customer : null;
 
-      const email = ch.billing_details?.email || ch.receipt_email || ch.metadata?.clientEmail || '';
-      const name = ch.billing_details?.name || ch.metadata?.clientNom || 'Client Stripe';
+      const email =
+        ch.billing_details?.email ||
+        ch.receipt_email ||
+        stripeCust?.email ||
+        ch.metadata?.clientEmail ||
+        '';
+      const name = ch.billing_details?.name || stripeCust?.name || ch.metadata?.clientNom || 'Client Stripe';
+
+      // Enrichit l'e-mail manquant d'un client existant si on l'a trouvé sur Stripe (même si déjà importé)
+      if (email && name && name !== 'Client Stripe') {
+        await ctx.db
+          .from('am_customers')
+          .update({ email: email.trim().toLowerCase() })
+          .is('email', null)
+          .ilike('full_name', name.trim());
+      }
+
+      if (seenPaymentIntents.has(ch.id) || (piId && seenPaymentIntents.has(piId))) continue;
       if (!email && name === 'Client Stripe') continue;
 
       const gross = (ch.amount || 0) / 100;
@@ -290,6 +306,24 @@ export async function POST(request: NextRequest) {
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
   }
 
+  // Mise à jour directe de l'e-mail d'un client depuis le planificateur
+  if (body.action === 'update_customer_email' && body.customerId && typeof body.email === 'string') {
+    const cleanEmail = body.email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      return NextResponse.json({ error: 'Adresse e-mail invalide.' }, { status: 400 });
+    }
+    const { error } = await ctx.db
+      .from('am_customers')
+      .update({ email: cleanEmail })
+      .eq('id', body.customerId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'UPDATE_CUSTOMER_EMAIL', 'am_customers', body.customerId, {
+      email: cleanEmail,
+    });
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, email: cleanEmail }), ctx);
+  }
+
   // Envoi manuel d'un rappel d'entretien conforme CNIL/RGPD (avec règle Curatif -> Préventif & personnalisation libre)
   if (body.action === 'send_retention_reminder' && body.equipmentId) {
     if (!process.env.RESEND_API_KEY) {
@@ -316,8 +350,16 @@ export async function POST(request: NextRequest) {
       .eq('id', eq.customer_id)
       .single();
 
-    if (!cust || !cust.email) {
-      return NextResponse.json({ error: 'Ce client ne possède pas d’adresse e-mail enregistrée.' }, { status: 400 });
+    let recipientEmail = (cust?.email || '').trim().toLowerCase();
+    if (typeof body.overrideEmail === 'string' && body.overrideEmail.trim().includes('@')) {
+      recipientEmail = body.overrideEmail.trim().toLowerCase();
+      if (cust && (!cust.email || cust.email.toLowerCase() !== recipientEmail)) {
+        await ctx.db.from('am_customers').update({ email: recipientEmail }).eq('id', cust.id);
+      }
+    }
+
+    if (!cust || !recipientEmail) {
+      return NextResponse.json({ error: 'Ce client ne possède pas d’adresse e-mail enregistrée. Saisissez-la dans « Aperçu & Éditer ».' }, { status: 400 });
     }
     if (cust.marketing_opt_out) {
       return NextResponse.json(
@@ -327,7 +369,7 @@ export async function POST(request: NextRequest) {
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.airgenergie.fr';
-    const built = buildMaintenanceReminderEmail(eq, cust, baseUrl, {
+    const built = buildMaintenanceReminderEmail(eq, { ...cust, email: recipientEmail }, baseUrl, {
       subject: typeof body.customSubject === 'string' ? body.customSubject : undefined,
       customPlainMessage: typeof body.customPlainMessage === 'string' ? body.customPlainMessage : undefined,
       targetServiceSlug: typeof body.targetServiceSlug === 'string' ? body.targetServiceSlug : undefined,
@@ -336,7 +378,7 @@ export async function POST(request: NextRequest) {
     const resend = new Resend(process.env.RESEND_API_KEY);
     await resend.emails.send({
       from: 'Air G Énergie <contact@airgenergie.com>',
-      to: [cust.email],
+      to: [recipientEmail],
       replyTo: 'contact@airgenergie.fr',
       subject: built.subject,
       headers: {

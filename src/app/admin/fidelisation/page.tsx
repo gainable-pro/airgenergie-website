@@ -64,7 +64,9 @@ export default function AdminFidelisationPage() {
   const [editMessage, setEditMessage] = useState('');
   const [editServiceSlug, setEditServiceSlug] = useState('preventive');
   const [editSendDate, setEditSendDate] = useState('');
+  const [editEmail, setEditEmail] = useState('');
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
 
   const load = async () => {
     const res = await fetch('/api/admin/crm-retention');
@@ -122,6 +124,33 @@ export default function AdminFidelisationPage() {
     setEditMessage(found.built.defaultPlainMessage);
     setEditServiceSlug(found.built.targetServiceSlug);
     setEditSendDate(found.built.schedule.scheduledSendDateISO || '');
+    setEditEmail(found.cust.email || '');
+  };
+
+  const saveCustomerEmail = async () => {
+    if (!previewRow || !editEmail.trim().includes('@')) {
+      setFeedback('❌ Veuillez saisir une adresse e-mail valide.');
+      return;
+    }
+    setSavingEmail(true);
+    setFeedback(null);
+    const res = await fetch('/api/admin/crm-retention', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_customer_email',
+        customerId: previewRow.cust.id,
+        email: editEmail.trim(),
+      }),
+    });
+    const json = await res.json();
+    setSavingEmail(false);
+    if (!res.ok) {
+      setFeedback(`❌ ${json.error}`);
+      return;
+    }
+    setFeedback(`✅ E-mail enregistré pour ${previewRow.cust.full_name} (${json.email}). Vous pouvez maintenant envoyer le rappel !`);
+    await load();
   };
 
   const livePreviewBuilt = useMemo(() => {
@@ -168,7 +197,7 @@ export default function AdminFidelisationPage() {
 
   const sendReminder = async (
     eqId: string,
-    custom?: { customSubject?: string; customPlainMessage?: string; targetServiceSlug?: string }
+    custom?: { customSubject?: string; customPlainMessage?: string; targetServiceSlug?: string; overrideEmail?: string }
   ) => {
     setSendingId(eqId);
     setFeedback(null);
@@ -700,6 +729,46 @@ export default function AdminFidelisationPage() {
 
             {/* Panneau de personnalisation & programmation */}
             <div style={{ padding: '1rem 1.25rem', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'grid', gap: '0.75rem', fontSize: '0.8rem' }}>
+              <div>
+                <label style={{ display: 'block', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  Adresse e-mail du client {!editEmail.trim() && <span style={{ color: '#DC2626' }}>(manquante — saisissez-la pour activer l&apos;envoi)</span>}
+                </label>
+                <div style={{ display: 'flex', gap: '0.45rem' }}>
+                  <input
+                    type="email"
+                    placeholder="client@exemple.fr"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                    style={{
+                      flex: 1,
+                      padding: '0.48rem 0.65rem',
+                      borderRadius: '0.45rem',
+                      border: editEmail.trim().includes('@') ? '1px solid #CBD5E1' : '1px solid #F59E0B',
+                      background: '#FFF',
+                      fontSize: '0.82rem',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={savingEmail || !editEmail.trim().includes('@')}
+                    onClick={saveCustomerEmail}
+                    style={{
+                      padding: '0.45rem 0.75rem',
+                      borderRadius: '0.45rem',
+                      border: 'none',
+                      background: editEmail.trim().includes('@') ? '#059669' : '#CBD5E1',
+                      color: '#FFF',
+                      fontWeight: 700,
+                      fontSize: '0.76rem',
+                      cursor: editEmail.trim().includes('@') ? 'pointer' : 'not-allowed',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {savingEmail ? 'Enregistrement...' : 'Enregistrer e-mail'}
+                  </button>
+                </div>
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
                 <div>
                   <label style={{ display: 'block', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
@@ -867,27 +936,28 @@ export default function AdminFidelisationPage() {
               >
                 Fermer
               </button>
-              {previewRow.eq.reminder_status !== 'sent' && previewRow.cust.email && !previewRow.cust.marketing_opt_out && (
+              {previewRow.eq.reminder_status !== 'sent' && !previewRow.cust.marketing_opt_out && (
                 <button
                   type="button"
-                  disabled={sendingId === previewRow.eq.id}
+                  disabled={sendingId === previewRow.eq.id || !editEmail.trim().includes('@')}
                   onClick={() => {
                     const isDefaultMessage = editMessage.trim() === previewRow.built.defaultPlainMessage.trim();
                     sendReminder(previewRow.eq.id, {
                       customSubject: editSubject,
                       customPlainMessage: isDefaultMessage ? undefined : editMessage,
                       targetServiceSlug: editServiceSlug,
+                      overrideEmail: editEmail.trim(),
                     });
                   }}
                   style={{
                     padding: '0.5rem 1rem',
                     borderRadius: '0.5rem',
                     border: 'none',
-                    background: '#0091DA',
+                    background: editEmail.trim().includes('@') ? '#0091DA' : '#CBD5E1',
                     color: '#FFF',
                     fontWeight: 700,
                     fontSize: '0.8rem',
-                    cursor: 'pointer',
+                    cursor: editEmail.trim().includes('@') ? 'pointer' : 'not-allowed',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
