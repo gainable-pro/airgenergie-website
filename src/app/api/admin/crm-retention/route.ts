@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
-import { applyRefreshedAdminCookies, logAdminAudit, verifyAdminRequest } from '@/lib/admin-auth';
+import Stripe from 'stripe';
+import {
+  applyRefreshedAdminCookies,
+  logAdminAudit,
+  serverIngest,
+  verifyAdminRequest,
+} from '@/lib/admin-auth';
+import { estimateDistanceFromMiramasKm } from '@/lib/acquisition-math';
+import {
+  buildMaintenanceReminderEmail,
+  isEligibleMaintenanceEquipment,
+} from '@/lib/maintenance-reminders';
 
 export async function GET() {
   const ctx = await verifyAdminRequest();
@@ -23,6 +34,8 @@ export async function GET() {
         ) / 100
       : 0;
 
+  const eligibleEquipmentsCount = equipments.filter((eq) => isEligibleMaintenanceEquipment(eq)).length;
+
   const res = NextResponse.json({
     customers,
     equipments,
@@ -35,6 +48,7 @@ export async function GET() {
         paidCustomers.length > 0 ? Math.round((recurringCustomers.length / paidCustomers.length) * 1000) / 10 : 0,
       avgLtvTTC,
       equipmentsTrackedCount: equipments.length,
+      eligibleEquipmentsCount,
     },
   });
   return applyRefreshedAdminCookies(res, ctx);
@@ -52,7 +66,91 @@ export async function POST(request: NextRequest) {
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
   }
 
-  // Envoi unitaire validé manuellement d'un rappel d'entretien conforme CNIL/RGPD
+  // Synchronisation complète des réservations Stripe payées sur les 12 derniers mois (année complète)
+  if (body.action === 'sync_stripe_full_year') {
+    const stripeKey = process.env.STRIPE_SECRET_KEY;
+    if (!stripeKey) {
+      return NextResponse.json({ error: 'STRIPE_SECRET_KEY absente dans les variables serveur.' }, { status: 400 });
+    }
+    const stripe = new Stripe(stripeKey, { apiVersion: '2024-06-20' });
+    const oneYearAgoUnix = Math.floor((Date.now() - 366 * 24 * 60 * 60 * 1000) / 1000);
+
+    let scanned = 0;
+    let syncedPaid = 0;
+
+    for await (const s of stripe.checkout.sessions.list({
+      limit: 100,
+      created: { gte: oneYearAgoUnix },
+      expand: ['data.payment_intent.latest_charge.balance_transaction', 'data.invoice'],
+    })) {
+      scanned++;
+      // On privilégie les sessions payées pour la fidélisation afin d'éviter les paniers abandonnés
+      if (s.payment_status !== 'paid') continue;
+
+      const meta = s.metadata || {};
+      const gross = (s.amount_total || 0) / 100;
+      const pi = s.payment_intent && typeof s.payment_intent === 'object' ? s.payment_intent : null;
+      const ch = pi?.latest_charge && typeof pi.latest_charge === 'object' ? pi.latest_charge : null;
+      const bt = ch?.balance_transaction && typeof ch.balance_transaction === 'object' ? ch.balance_transaction : null;
+      const inv = s.invoice && typeof s.invoice === 'object' ? s.invoice : null;
+
+      const fee = bt ? (bt.fee || 0) / 100 : 0;
+      const refunded = ch ? (ch.amount_refunded || 0) / 100 : 0;
+      const net = Math.round((gross - refunded - fee) * 100) / 100;
+      const ht = Math.round(((gross - refunded) / 1.2) * 100) / 100;
+      const city = meta.clientVille || s.customer_details?.address?.city || 'Miramas';
+      const distKm = estimateDistanceFromMiramasKm(city);
+
+      const payStatus =
+        refunded >= gross && gross > 0 ? 'refunded' : refunded > 0 ? 'partially_refunded' : 'paid';
+
+      await serverIngest('upsert_booking_payment', {
+        stripe_session_id: s.id,
+        stripe_payment_intent_id: pi?.id || '',
+        stripe_charge_id: ch?.id || '',
+        stripe_invoice_id: inv?.id || '',
+        service_id: meta.serviceId || 'preventive',
+        service_name: meta.serviceName || 'Entretien climatisation',
+        composition: meta.composition || '',
+        is_vrv: meta.isVrv === 'true',
+        duration_mins: parseInt(meta.durationMins || '45', 10) || 45,
+        travel_mins: Math.max(20, Math.round(distKm * 0.9)),
+        distance_km: distKm,
+        scheduled_date: meta.date || new Date(s.created * 1000).toISOString().slice(0, 10),
+        time_slot: meta.timeSlot || '',
+        client_name: meta.clientNom || s.customer_details?.name || 'Client',
+        client_email: meta.clientEmail || s.customer_details?.email || '',
+        client_phone: meta.clientTelephone || s.customer_details?.phone || '',
+        client_city: city,
+        amount_quoted_ttc: Number(meta.totalAmount || gross || 0),
+        amount_paid_ttc: gross,
+        amount_ht: ht,
+        amount_refunded_ttc: refunded,
+        stripe_fee_eur: fee,
+        amount_net_collected_eur: net,
+        payment_status: payStatus,
+        intervention_status: payStatus === 'refunded' ? 'cancelled' : 'scheduled',
+        funnel_step: 7,
+        acquisition_channel: meta.acquisitionChannel || 'organic_or_direct_historical',
+        invoice_pdf_url: inv?.invoice_pdf || '',
+        hosted_invoice_url: inv?.hosted_invoice_url || '',
+        booked_at: new Date(s.created * 1000).toISOString(),
+        raw_metadata: meta,
+      });
+
+      syncedPaid++;
+      if (scanned >= 1500) break;
+    }
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SYNC_STRIPE_FULL_YEAR', 'am_stripe_payments', null, {
+      scanned,
+      syncedPaid,
+    });
+
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, scanned, syncedPaid }), ctx);
+  }
+
+  // Envoi manuel d'un rappel d'entretien conforme CNIL/RGPD (avec règle Curatif -> Préventif)
   if (body.action === 'send_retention_reminder' && body.equipmentId) {
     if (!process.env.RESEND_API_KEY) {
       return NextResponse.json({ error: 'RESEND_API_KEY manquante.' }, { status: 500 });
@@ -64,6 +162,13 @@ export async function POST(request: NextRequest) {
       .eq('id', body.equipmentId)
       .single();
     if (!eq) return NextResponse.json({ error: 'Équipement introuvable' }, { status: 404 });
+
+    if (!isEligibleMaintenanceEquipment(eq)) {
+      return NextResponse.json(
+        { error: 'Envoi bloqué : cette prestation (Diagnostic / Devis / Dépannage) est exclue des rappels d’entretien.' },
+        { status: 400 }
+      );
+    }
 
     const { data: cust } = await ctx.db
       .from('am_customers')
@@ -82,45 +187,18 @@ export async function POST(request: NextRequest) {
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.airgenergie.fr';
-    const bookingUrl = `${baseUrl}/reservation-en-ligne/${encodeURIComponent(
-      eq.recommended_service_id || 'preventive'
-    )}?utm_source=retention&utm_medium=email&utm_campaign=rappel_annuel_entretien#reserve`;
-    const unsubscribeUrl = `${baseUrl}/api/unsubscribe?token=${encodeURIComponent(cust.unsubscribe_token)}`;
+    const built = buildMaintenanceReminderEmail(eq, cust, baseUrl);
 
     const resend = new Resend(process.env.RESEND_API_KEY);
     await resend.emails.send({
       from: 'Air G Énergie <contact@airgenergie.com>',
       to: [cust.email],
       replyTo: 'contact@airgenergie.fr',
-      subject: `Rappel d'entretien périodique — ${eq.equipment_label} | Air G Énergie`,
+      subject: built.subject,
       headers: {
-        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe': `<${built.unsubscribeUrl}>`,
       },
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;background:#F8FAFC;border-radius:12px;">
-          <div style="background:#0091DA;color:#FFF;padding:18px 22px;border-radius:10px 10px 0 0;">
-            <h2 style="margin:0;font-size:19px;">Air G Énergie — Suivi d'entretien</h2>
-          </div>
-          <div style="background:#FFF;padding:24px;border:1px solid #E2E8F0;border-top:none;border-radius:0 0 10px 10px;color:#1E293B;line-height:1.6;">
-            <p>Bonjour <strong>${cust.full_name}</strong>,</p>
-            <p>Votre dernier entretien enregistré pour votre équipement (<strong>${eq.equipment_label}</strong>) date du <strong>${
-        eq.last_service_date ? new Date(eq.last_service_date).toLocaleDateString('fr-FR') : 'dernier passage'
-      }</strong>.</p>
-            <p>Afin de préserver les performances de votre installation, réduire votre consommation électrique et maintenir votre attestation réglementaire Cerfa (Décret n° 2020-912), vous pouvez réserver directement votre créneau en ligne en 2 minutes :</p>
-            <p style="text-align:center;margin:24px 0;">
-              <a href="${bookingUrl}" style="background:#0091DA;color:#FFF;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">
-                Choisir mon créneau d'entretien →
-              </a>
-            </p>
-            <p style="font-size:13px;color:#64748B;">Artisan frigoriste certifié RGE QualiPAC — 3 rue du Pourra, 13140 Miramas • Tél : 04 13 41 49 01.</p>
-            <hr style="border:none;border-top:1px solid #E2E8F0;margin:20px 0;" />
-            <p style="font-size:11px;color:#94A3B8;text-align:center;">
-              Conformément au RGPD, vous recevez ce rappel suite à votre précédente intervention chez Air G Énergie.
-              <a href="${unsubscribeUrl}" style="color:#64748B;text-decoration:underline;">Se désinscrire en 1 clic</a>.
-            </p>
-          </div>
-        </div>
-      `,
+      html: built.html,
     });
 
     await ctx.db
@@ -133,9 +211,66 @@ export async function POST(request: NextRequest) {
 
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SEND_RETENTION_REMINDER', 'am_customer_equipments', eq.id, {
       customer_id: cust.id,
+      is_curative_to_preventive: built.isCurativeToPreventive,
+      target_service: built.targetServiceSlug,
     });
 
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
+  }
+
+  // Exécution manuelle de tous les rappels arrivés à échéance (J-2 mois avant anniversaire)
+  if (body.action === 'run_due_reminders') {
+    if (!process.env.RESEND_API_KEY) {
+      return NextResponse.json({ error: 'RESEND_API_KEY manquante.' }, { status: 500 });
+    }
+
+    const [equipmentsRes, customersRes] = await Promise.all([
+      ctx.db.from('am_customer_equipments').select('*').neq('reminder_status', 'sent'),
+      ctx.db.from('am_customers').select('*'),
+    ]);
+
+    const customersMap = new Map<string, any>();
+    for (const c of customersRes.data || []) customersMap.set(c.id, c);
+
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.airgenergie.fr';
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    let sentCount = 0;
+
+    for (const eq of equipmentsRes.data || []) {
+      if (!isEligibleMaintenanceEquipment(eq)) continue;
+      const cust = customersMap.get(eq.customer_id);
+      if (!cust || !cust.email || cust.marketing_opt_out) continue;
+
+      const built = buildMaintenanceReminderEmail(eq, cust, baseUrl);
+      if (!built.schedule.isDueNow) continue;
+
+      await resend.emails.send({
+        from: 'Air G Énergie <contact@airgenergie.com>',
+        to: [cust.email],
+        replyTo: 'contact@airgenergie.fr',
+        subject: built.subject,
+        headers: {
+          'List-Unsubscribe': `<${built.unsubscribeUrl}>`,
+        },
+        html: built.html,
+      });
+
+      await ctx.db
+        .from('am_customer_equipments')
+        .update({
+          last_reminder_sent_at: new Date().toISOString(),
+          reminder_status: 'sent',
+        })
+        .eq('id', eq.id);
+
+      sentCount++;
+    }
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'RUN_DUE_RETENTION_REMINDERS', 'am_customer_equipments', null, {
+      sentCount,
+    });
+
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, sentCount }), ctx);
   }
 
   return NextResponse.json({ error: 'Action invalide' }, { status: 400 });
