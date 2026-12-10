@@ -52,7 +52,7 @@ const MAINTENANCE_SERVICE_IDS = new Set([
 
 const SERVICE_LABELS: Record<string, string> = {
   preventive: 'Entretien de climatisation préventif (dès 156 € TTC)',
-  curative: 'Entretien de climatisation curatif vapeur 100°C',
+  curative: 'Entretien de climatisation curatif vapeur 100°C (192 € TTC)',
   'double-split': 'Entretien climatisation Bi-Split (270 € TTC)',
   'tri-split': 'Entretien climatisation Tri-Split',
   'quadri-split': 'Entretien climatisation Quadri-Split',
@@ -63,6 +63,10 @@ const SERVICE_LABELS: Record<string, string> = {
   'vrv-drv': 'Entretien Système VRV / DRV',
   'entretien-vmc': 'Entretien annuel VMC (230 € TTC)',
 };
+
+export const MAINTENANCE_SERVICE_OPTIONS: Array<{ slug: string; label: string }> = Object.entries(
+  SERVICE_LABELS
+).map(([slug, label]) => ({ slug, label }));
 
 function normalizeText(value: string | null | undefined): string {
   return (value || '')
@@ -197,16 +201,32 @@ export interface BuiltMaintenanceReminderEmail {
   targetServiceSlug: string;
   targetServiceLabel: string;
   subject: string;
+  defaultPlainMessage: string;
   bookingUrl: string;
   unsubscribeUrl: string;
   html: string;
   schedule: ReminderScheduleInfo;
 }
 
+export interface EmailCustomizationOverrides {
+  subject?: string;
+  customPlainMessage?: string;
+  targetServiceSlug?: string;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export function buildMaintenanceReminderEmail(
   eq: ReminderEquipmentInput,
   cust: ReminderCustomerInput,
-  baseUrl: string = 'https://www.airgenergie.fr'
+  baseUrl: string = 'https://www.airgenergie.fr',
+  overrides?: EmailCustomizationOverrides
 ): BuiltMaintenanceReminderEmail {
   const eligible = isEligibleMaintenanceEquipment(eq);
   const isCurativeToPreventive = isCurativeMaintenance(eq);
@@ -217,12 +237,17 @@ export function buildMaintenanceReminderEmail(
   const anniversaryLabel = formatFrenchDate(schedule.anniversaryDateISO);
   const originalLabel = eq.equipment_label || 'entretien de climatisation';
 
-  // Règle métier : tout curatif bascule automatiquement vers le préventif
-  const targetServiceSlug = isCurativeToPreventive
+  // Règle métier : tout curatif bascule automatiquement vers le préventif (sauf override manuel)
+  const autoServiceSlug = isCurativeToPreventive
     ? 'preventive'
     : eq.recommended_service_id && MAINTENANCE_SERVICE_IDS.has(normalizeText(eq.recommended_service_id))
       ? normalizeText(eq.recommended_service_id)
       : 'preventive';
+
+  const targetServiceSlug =
+    overrides?.targetServiceSlug && MAINTENANCE_SERVICE_IDS.has(normalizeText(overrides.targetServiceSlug))
+      ? normalizeText(overrides.targetServiceSlug)
+      : autoServiceSlug;
 
   const targetServiceLabel =
     SERVICE_LABELS[targetServiceSlug] ||
@@ -238,28 +263,45 @@ export function buildMaintenanceReminderEmail(
     ? `${baseUrl}/api/unsubscribe?token=${encodeURIComponent(cust.unsubscribe_token)}`
     : `${baseUrl}/contact`;
 
-  const subject = isCurativeToPreventive
+  const defaultSubject = isCurativeToPreventive
     ? `${firstName}, votre rappel d'entretien clim (forfait préventif recommandé) — Air G Énergie`
     : `${firstName}, pensez à réserver votre entretien de climatisation à l'avance — Air G Énergie`;
 
-  const mainParagraph = isCurativeToPreventive
-    ? `
-      <p>Vous avez fait appel à <strong>Air G Énergie</strong> l’année dernière, le <strong>${lastDateLabel}</strong>, pour un <strong>${originalLabel}</strong>.</p>
-      <div style="background:#ECFDF5;border-left:4px solid #059669;padding:14px 16px;border-radius:0 8px 8px 0;margin:18px 0;">
-        <p style="margin:0;color:#065F46;font-size:14.5px;line-height:1.6;">
-          <strong>Bonne nouvelle pour cette année :</strong> comme le plus gros du nettoyage en profondeur a déjà été effectué lors de votre entretien curatif l’an dernier, un simple <strong>entretien préventif (dès 156 € TTC)</strong> suffit largement cette année pour garder votre climatisation propre, performante et économique !
-        </p>
-      </div>
-      <p>La date anniversaire de votre intervention approche (<strong>${anniversaryLabel}</strong>). Vous pouvez dès maintenant réserver votre créneau d’entretien préventif à l’avance en 2 minutes :</p>
-    `
-    : `
-      <p>Vous avez fait appel à <strong>Air G Énergie</strong> le <strong>${lastDateLabel}</strong> pour votre <strong>${originalLabel}</strong>.</p>
-      <p>La date anniversaire de votre intervention approche dans 2 mois (<strong>${anniversaryLabel}</strong>). Pour préserver les performances de votre installation, éviter les pannes estivales et renouveler votre <strong>attestation officielle Cerfa (Décret n° 2020-912)</strong>, vous pouvez dès aujourd’hui réserver votre intervention à l’avance :</p>
-    `;
+  const subject = overrides?.subject?.trim() ? overrides.subject.trim() : defaultSubject;
 
-  const ctaLabel = isCurativeToPreventive
-    ? 'Réserver mon entretien préventif (156 € TTC) →'
-    : 'Réserver mon entretien à l’avance →';
+  const defaultPlainMessage = isCurativeToPreventive
+    ? `Bonjour ${firstName},\n\nVous avez fait appel à Air G Énergie l’année dernière, le ${lastDateLabel}, pour un ${originalLabel}.\n\nBonne nouvelle pour cette année : comme le plus gros du nettoyage en profondeur a déjà été effectué lors de votre entretien curatif l’an dernier, un simple entretien préventif (dès 156 € TTC) suffit largement cette année pour garder votre climatisation propre, performante et économique !\n\nLa date anniversaire de votre intervention approche (${anniversaryLabel}). Vous pouvez dès maintenant réserver et régler votre créneau d’entretien préventif à l’avance en 2 minutes via le bouton ci-dessous.`
+    : `Bonjour ${firstName},\n\nVous avez fait appel à Air G Énergie le ${lastDateLabel} pour votre ${originalLabel}.\n\nLa date anniversaire de votre intervention approche dans 2 mois (${anniversaryLabel}). Pour préserver les performances de votre installation, éviter les pannes estivales et renouveler votre attestation officielle Cerfa (Décret n° 2020-912), vous pouvez dès aujourd’hui réserver votre intervention à l’avance en 2 minutes via le bouton ci-dessous.`;
+
+  const hasCustomMessage = Boolean(overrides?.customPlainMessage && overrides.customPlainMessage.trim());
+
+  const bodyContentHtml = hasCustomMessage
+    ? overrides!.customPlainMessage!
+        .trim()
+        .split(/\n\s*\n/)
+        .map((para) => `<p style="margin:0 0 14px 0;">${escapeHtml(para).replace(/\n/g, '<br/>')}</p>`)
+        .join('\n')
+    : isCurativeToPreventive
+      ? `
+        <p style="margin-top:0;">Bonjour <strong>${firstName}</strong>,</p>
+        <p>Vous avez fait appel à <strong>Air G Énergie</strong> l’année dernière, le <strong>${lastDateLabel}</strong>, pour un <strong>${originalLabel}</strong>.</p>
+        <div style="background:#ECFDF5;border-left:4px solid #059669;padding:14px 16px;border-radius:0 8px 8px 0;margin:18px 0;">
+          <p style="margin:0;color:#065F46;font-size:14.5px;line-height:1.6;">
+            <strong>Bonne nouvelle pour cette année :</strong> comme le plus gros du nettoyage en profondeur a déjà été effectué lors de votre entretien curatif l’an dernier, un simple <strong>entretien préventif (dès 156 € TTC)</strong> suffit largement cette année pour garder votre climatisation propre, performante et économique !
+          </p>
+        </div>
+        <p>La date anniversaire de votre intervention approche (<strong>${anniversaryLabel}</strong>). Vous pouvez dès maintenant réserver votre créneau d’entretien préventif à l’avance en 2 minutes :</p>
+      `
+      : `
+        <p style="margin-top:0;">Bonjour <strong>${firstName}</strong>,</p>
+        <p>Vous avez fait appel à <strong>Air G Énergie</strong> le <strong>${lastDateLabel}</strong> pour votre <strong>${originalLabel}</strong>.</p>
+        <p>La date anniversaire de votre intervention approche dans 2 mois (<strong>${anniversaryLabel}</strong>). Pour préserver les performances de votre installation, éviter les pannes estivales et renouveler votre <strong>attestation officielle Cerfa (Décret n° 2020-912)</strong>, vous pouvez dès aujourd’hui réserver votre intervention à l’avance :</p>
+      `;
+
+  const ctaLabel =
+    targetServiceSlug === 'preventive'
+      ? 'Réserver mon entretien préventif (156 € TTC) →'
+      : `Réserver : ${targetServiceLabel} →`;
 
   const html = `
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#F8FAFC;border-radius:12px;">
@@ -268,8 +310,7 @@ export function buildMaintenanceReminderEmail(
         <h2 style="margin:6px 0 0 0;font-size:20px;font-weight:700;">Votre suivi climatisation &amp; PAC</h2>
       </div>
       <div style="background:#FFF;padding:24px;border:1px solid #E2E8F0;border-top:none;border-radius:0 0 10px 10px;color:#1E293B;line-height:1.65;font-size:15px;">
-        <p style="margin-top:0;">Bonjour <strong>${firstName}</strong>,</p>
-        ${mainParagraph}
+        ${bodyContentHtml}
         <p style="text-align:center;margin:26px 0;">
           <a href="${bookingUrl}" style="background:#FF6B00;color:#FFF;padding:13px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;font-size:15px;">
             ${ctaLabel}
@@ -299,6 +340,7 @@ export function buildMaintenanceReminderEmail(
     targetServiceSlug,
     targetServiceLabel,
     subject,
+    defaultPlainMessage,
     bookingUrl,
     unsubscribeUrl,
     html,

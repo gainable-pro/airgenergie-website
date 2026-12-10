@@ -16,6 +16,7 @@ import {
   buildMaintenanceReminderEmail,
   formatFrenchDate,
   isEligibleMaintenanceEquipment,
+  MAINTENANCE_SERVICE_OPTIONS,
 } from '@/lib/maintenance-reminders';
 
 interface EquipmentRow {
@@ -59,6 +60,11 @@ export default function AdminFidelisationPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<'eligible' | 'all'>('eligible');
   const [previewEquipmentId, setPreviewEquipmentId] = useState<string | null>(null);
+  const [editSubject, setEditSubject] = useState('');
+  const [editMessage, setEditMessage] = useState('');
+  const [editServiceSlug, setEditServiceSlug] = useState('preventive');
+  const [editSendDate, setEditSendDate] = useState('');
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   const load = async () => {
     const res = await fetch('/api/admin/crm-retention');
@@ -108,13 +114,72 @@ export default function AdminFidelisationPage() {
     [previewEquipmentId, enrichedRows]
   );
 
-  const sendReminder = async (eqId: string) => {
+  const openPreviewEditor = (eqId: string) => {
+    const found = enrichedRows.find((r) => r.eq.id === eqId);
+    if (!found) return;
+    setPreviewEquipmentId(eqId);
+    setEditSubject(found.built.subject);
+    setEditMessage(found.built.defaultPlainMessage);
+    setEditServiceSlug(found.built.targetServiceSlug);
+    setEditSendDate(found.built.schedule.scheduledSendDateISO || '');
+  };
+
+  const livePreviewBuilt = useMemo(() => {
+    if (!previewRow) return null;
+    const isDefaultMessage = editMessage.trim() === previewRow.built.defaultPlainMessage.trim();
+    return buildMaintenanceReminderEmail(previewRow.eq, previewRow.cust, 'https://www.airgenergie.fr', {
+      subject: editSubject,
+      customPlainMessage: isDefaultMessage ? undefined : editMessage,
+      targetServiceSlug: editServiceSlug,
+    });
+  }, [previewRow, editSubject, editMessage, editServiceSlug]);
+
+  const saveScheduleChanges = async () => {
+    if (!previewRow) return;
+    setSavingSchedule(true);
+    setFeedback(null);
+    let nextRecommendedDate: string | undefined;
+    if (editSendDate) {
+      const d = new Date(`${editSendDate}T00:00:00Z`);
+      if (!Number.isNaN(d.getTime())) {
+        d.setUTCMonth(d.getUTCMonth() + 2);
+        nextRecommendedDate = d.toISOString().slice(0, 10);
+      }
+    }
+    const res = await fetch('/api/admin/crm-retention', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_equipment_schedule',
+        equipmentId: previewRow.eq.id,
+        recommendedServiceId: editServiceSlug,
+        nextRecommendedDate,
+      }),
+    });
+    const json = await res.json();
+    setSavingSchedule(false);
+    if (!res.ok) {
+      setFeedback(`❌ ${json.error}`);
+      return;
+    }
+    setFeedback('✅ Programmation (date d’envoi & lien de réservation/paiement) enregistrée.');
+    await load();
+  };
+
+  const sendReminder = async (
+    eqId: string,
+    custom?: { customSubject?: string; customPlainMessage?: string; targetServiceSlug?: string }
+  ) => {
     setSendingId(eqId);
     setFeedback(null);
     const res = await fetch('/api/admin/crm-retention', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'send_retention_reminder', equipmentId: eqId }),
+      body: JSON.stringify({
+        action: 'send_retention_reminder',
+        equipmentId: eqId,
+        ...custom,
+      }),
     });
     const json = await res.json();
     setSendingId(null);
@@ -122,7 +187,7 @@ export default function AdminFidelisationPage() {
       setFeedback(`❌ ${json.error}`);
       return;
     }
-    setFeedback('✅ Rappel d’entretien personnalisé envoyé avec lien de réservation direct et désinscription RGPD.');
+    setFeedback('✅ Rappel d’entretien personnalisé envoyé avec lien de réservation/paiement direct et désinscription RGPD.');
     setPreviewEquipmentId(null);
     load();
   };
@@ -141,7 +206,7 @@ export default function AdminFidelisationPage() {
         setFeedback(`❌ ${json.error || 'Erreur lors de la synchronisation Stripe'}`);
       } else {
         setFeedback(
-          `✅ Synchronisation Stripe (12 derniers mois) terminée : ${json.syncedPaid} réservations payées importées sur ${json.scanned} sessions analysées.`
+          `✅ Synchronisation Stripe (année complète) terminée : ${json.syncedPaid} réservations payées importées (${json.syncedSessions ?? 0} sessions récentes + ${json.syncedHistoricalCharges ?? 0} paiements historiques Wix/Stripe).`
         );
         await load();
       }
@@ -509,7 +574,7 @@ export default function AdminFidelisationPage() {
                       <div style={{ display: 'inline-flex', gap: '0.45rem', alignItems: 'center' }}>
                         <button
                           type="button"
-                          onClick={() => setPreviewEquipmentId(eq.id)}
+                          onClick={() => openPreviewEditor(eq.id)}
                           style={{
                             padding: '0.4rem 0.65rem',
                             borderRadius: '0.45rem',
@@ -524,7 +589,7 @@ export default function AdminFidelisationPage() {
                             gap: '4px',
                           }}
                         >
-                          <Eye size={13} /> Aperçu
+                          <Eye size={13} /> Aperçu &amp; Éditer
                         </button>
 
                         {eq.reminder_status === 'sent' ? (
@@ -573,8 +638,8 @@ export default function AdminFidelisationPage() {
         </table>
       </div>
 
-      {/* Modal Aperçu du Mail Programmé */}
-      {previewRow && (
+      {/* Modal Aperçu & Édition du Mail Programmé */}
+      {previewRow && livePreviewBuilt && (
         <div
           onClick={() => setPreviewEquipmentId(null)}
           style={{
@@ -593,9 +658,9 @@ export default function AdminFidelisationPage() {
             style={{
               background: '#FFF',
               borderRadius: '1rem',
-              maxWidth: '720px',
+              maxWidth: '820px',
               width: '100%',
-              maxHeight: '90vh',
+              maxHeight: '92vh',
               overflowY: 'auto',
               boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)',
             }}
@@ -611,10 +676,10 @@ export default function AdminFidelisationPage() {
             >
               <div>
                 <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0F172A' }}>
-                  Aperçu du mail programmé — {previewRow.cust.full_name}
+                  Éditer &amp; prévisualiser le mail — {previewRow.cust.full_name}
                 </h2>
                 <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '2px' }}>
-                  Envoi automatique prévu le <strong>{formatFrenchDate(previewRow.built.schedule.scheduledSendDateISO)}</strong> (2 mois avant l&apos;anniversaire du {formatFrenchDate(previewRow.built.schedule.anniversaryDateISO)})
+                  Destinataire : <strong>{previewRow.cust.email || 'Aucun e-mail'}</strong> • Dernière intervention : {formatFrenchDate(previewRow.eq.last_service_date)}
                 </div>
               </div>
               <button
@@ -633,31 +698,148 @@ export default function AdminFidelisationPage() {
               </button>
             </div>
 
-            <div style={{ padding: '1rem 1.25rem', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontSize: '0.8rem', color: '#334155', display: 'grid', gap: '0.35rem' }}>
-              <div><strong>À :</strong> {previewRow.cust.email || 'Aucun e-mail'}</div>
-              <div><strong>Objet :</strong> {previewRow.built.subject}</div>
-              <div>
-                <strong>Règle appliquée :</strong>{' '}
-                {previewRow.built.isCurativeToPreventive ? (
-                  <span style={{ color: '#92400E', fontWeight: 700 }}>
-                    Curatif l&apos;an dernier → Proposition Entretien Préventif (156 € TTC)
-                  </span>
-                ) : (
-                  <span style={{ color: '#0369A1', fontWeight: 700 }}>
-                    Renouvellement {previewRow.built.targetServiceLabel}
-                  </span>
-                )}
+            {/* Panneau de personnalisation & programmation */}
+            <div style={{ padding: '1rem 1.25rem', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'grid', gap: '0.75rem', fontSize: '0.8rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                    Forfait / Lien de paiement &amp; réservation
+                  </label>
+                  <select
+                    value={editServiceSlug}
+                    onChange={(e) => setEditServiceSlug(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.48rem 0.6rem',
+                      borderRadius: '0.45rem',
+                      border: '1px solid #CBD5E1',
+                      background: '#FFF',
+                      fontSize: '0.8rem',
+                    }}
+                  >
+                    {MAINTENANCE_SERVICE_OPTIONS.map((opt) => (
+                      <option key={opt.slug} value={opt.slug}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                    Date d&apos;envoi automatique programmée (J-2 mois)
+                  </label>
+                  <div style={{ display: 'flex', gap: '0.45rem' }}>
+                    <input
+                      type="date"
+                      value={editSendDate}
+                      onChange={(e) => setEditSendDate(e.target.value)}
+                      style={{
+                        flex: 1,
+                        padding: '0.45rem 0.6rem',
+                        borderRadius: '0.45rem',
+                        border: '1px solid #CBD5E1',
+                        background: '#FFF',
+                        fontSize: '0.8rem',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={savingSchedule}
+                      onClick={saveScheduleChanges}
+                      style={{
+                        padding: '0.45rem 0.75rem',
+                        borderRadius: '0.45rem',
+                        border: 'none',
+                        background: '#4F46E5',
+                        color: '#FFF',
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {savingSchedule ? 'Enregistrement...' : 'Enregistrer'}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div style={{ wordBreak: 'break-all' }}>
-                <strong>Lien de réservation pré-sélectionné :</strong>{' '}
-                <a href={previewRow.built.bookingUrl} target="_blank" rel="noreferrer" style={{ color: '#0091DA' }}>
-                  {previewRow.built.bookingUrl}
+
+              <div>
+                <label style={{ display: 'block', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  Objet du mail
+                </label>
+                <input
+                  type="text"
+                  value={editSubject}
+                  onChange={(e) => setEditSubject(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.48rem 0.65rem',
+                    borderRadius: '0.45rem',
+                    border: '1px solid #CBD5E1',
+                    background: '#FFF',
+                    fontSize: '0.82rem',
+                  }}
+                />
+              </div>
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                  <label style={{ fontWeight: 700, color: '#334155' }}>
+                    Texte du message (modifiable librement)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditSubject(previewRow.built.subject);
+                      setEditMessage(previewRow.built.defaultPlainMessage);
+                      setEditServiceSlug(previewRow.built.targetServiceSlug);
+                    }}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#0091DA',
+                      fontWeight: 700,
+                      fontSize: '0.74rem',
+                      cursor: 'pointer',
+                      textDecoration: 'underline',
+                    }}
+                  >
+                    Réinitialiser le modèle auto
+                  </button>
+                </div>
+                <textarea
+                  rows={5}
+                  value={editMessage}
+                  onChange={(e) => setEditMessage(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.65rem',
+                    borderRadius: '0.45rem',
+                    border: '1px solid #CBD5E1',
+                    background: '#FFF',
+                    fontSize: '0.8rem',
+                    lineHeight: 1.5,
+                    fontFamily: 'inherit',
+                  }}
+                />
+              </div>
+
+              <div style={{ fontSize: '0.75rem', color: '#475569', wordBreak: 'break-all' }}>
+                <strong>Lien de paiement &amp; réservation inclus dans le bouton :</strong>{' '}
+                <a href={livePreviewBuilt.bookingUrl} target="_blank" rel="noreferrer" style={{ color: '#0091DA' }}>
+                  {livePreviewBuilt.bookingUrl}
                 </a>
               </div>
             </div>
 
+            {/* Aperçu HTML en direct */}
             <div style={{ padding: '1.25rem', background: '#F1F5F9' }}>
-              <div dangerouslySetInnerHTML={{ __html: previewRow.built.html }} />
+              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', marginBottom: '0.6rem', letterSpacing: '0.04em' }}>
+                Aperçu exact du mail reçu par le client
+              </div>
+              <div dangerouslySetInnerHTML={{ __html: livePreviewBuilt.html }} />
             </div>
 
             <div
@@ -689,7 +871,14 @@ export default function AdminFidelisationPage() {
                 <button
                   type="button"
                   disabled={sendingId === previewRow.eq.id}
-                  onClick={() => sendReminder(previewRow.eq.id)}
+                  onClick={() => {
+                    const isDefaultMessage = editMessage.trim() === previewRow.built.defaultPlainMessage.trim();
+                    sendReminder(previewRow.eq.id, {
+                      customSubject: editSubject,
+                      customPlainMessage: isDefaultMessage ? undefined : editMessage,
+                      targetServiceSlug: editServiceSlug,
+                    });
+                  }}
                   style={{
                     padding: '0.5rem 1rem',
                     borderRadius: '0.5rem',
@@ -704,7 +893,7 @@ export default function AdminFidelisationPage() {
                     gap: '0.4rem',
                   }}
                 >
-                  <Send size={13} /> {sendingId === previewRow.eq.id ? 'Envoi...' : 'Envoyer maintenant'}
+                  <Send size={13} /> {sendingId === previewRow.eq.id ? 'Envoi...' : 'Envoyer ce mail maintenant'}
                 </button>
               )}
             </div>

@@ -75,16 +75,18 @@ export async function POST(request: NextRequest) {
     const stripe = new Stripe(stripeKey, { apiVersion: '2024-06-20' });
     const oneYearAgoUnix = Math.floor((Date.now() - 366 * 24 * 60 * 60 * 1000) / 1000);
 
-    let scanned = 0;
+    let scannedSessions = 0;
     let syncedPaid = 0;
+    let syncedCharges = 0;
+    const seenPaymentIntents = new Set<string>();
 
+    // 1. Toutes les Checkout Sessions payées sur 12 mois (site Next.js)
     for await (const s of stripe.checkout.sessions.list({
       limit: 100,
       created: { gte: oneYearAgoUnix },
       expand: ['data.payment_intent.latest_charge.balance_transaction', 'data.invoice'],
     })) {
-      scanned++;
-      // On privilégie les sessions payées pour la fidélisation afin d'éviter les paniers abandonnés
+      scannedSessions++;
       if (s.payment_status !== 'paid') continue;
 
       const meta = s.metadata || {};
@@ -93,6 +95,9 @@ export async function POST(request: NextRequest) {
       const ch = pi?.latest_charge && typeof pi.latest_charge === 'object' ? pi.latest_charge : null;
       const bt = ch?.balance_transaction && typeof ch.balance_transaction === 'object' ? ch.balance_transaction : null;
       const inv = s.invoice && typeof s.invoice === 'object' ? s.invoice : null;
+
+      if (pi?.id) seenPaymentIntents.add(pi.id);
+      if (ch?.id) seenPaymentIntents.add(ch.id);
 
       const fee = bt ? (bt.fee || 0) / 100 : 0;
       const refunded = ch ? (ch.amount_refunded || 0) / 100 : 0;
@@ -139,18 +144,149 @@ export async function POST(request: NextRequest) {
       });
 
       syncedPaid++;
-      if (scanned >= 1500) break;
+      if (scannedSessions >= 1500) break;
+    }
+
+    // 2. Toutes les Charges Stripe payées sur 12 mois hors Checkout Sessions (ex: anciennes réservations Wix avant oct. 2026)
+    const inferServiceFromCharge = (desc: string, amountEur: number): { id: string; name: string } => {
+      const d = (desc || '').toLowerCase();
+      if (d.includes('diag')) return { id: 'diagnostic', name: desc || 'Diagnostic & Rapport de panne' };
+      if (d.includes('curat') || d.includes('vapeur') || Math.round(amountEur) === 192) {
+        return { id: 'curative', name: desc || 'Entretien de climatisation curatif' };
+      }
+      if (d.includes('gainable') || Math.round(amountEur) === 220) {
+        return { id: 'gainable', name: desc || 'Entretien climatisation Gainable' };
+      }
+      if (d.includes('tri-split') || d.includes('trisplit')) {
+        return { id: 'tri-split', name: desc || 'Tri-split Entretien de climatisation' };
+      }
+      if (d.includes('double') || d.includes('bi-split') || d.includes('bisplit')) {
+        return { id: 'double-split', name: desc || 'Double-split Entretien de climatisation' };
+      }
+      if (d.includes('pac') || d.includes('pompe')) {
+        return { id: 'pac-air-eau', name: desc || 'Entretien Pompe à Chaleur Air/Eau' };
+      }
+      if (d.includes('vmc') || Math.round(amountEur) === 230) {
+        return { id: 'entretien-vmc', name: desc || 'Entretien annuel VMC' };
+      }
+      if (d.includes('console')) {
+        return { id: 'console', name: desc || 'Entretien de climatisation console' };
+      }
+      if (d.includes('cassette')) {
+        return { id: 'cassette', name: desc || 'Entretien de climatisation cassette' };
+      }
+      if (d.includes('vrv') || d.includes('drv')) {
+        return { id: 'vrv-drv', name: desc || 'Entretien Système VRV / DRV' };
+      }
+      return { id: 'preventive', name: desc || 'Entretien de climatisation préventif' };
+    };
+
+    let scannedCharges = 0;
+    for await (const ch of stripe.charges.list({
+      limit: 100,
+      created: { gte: oneYearAgoUnix },
+      expand: ['data.balance_transaction'],
+    })) {
+      scannedCharges++;
+      if (!ch.paid || ch.status !== 'succeeded') continue;
+      const piId = typeof ch.payment_intent === 'string' ? ch.payment_intent : ch.payment_intent?.id || '';
+      if (seenPaymentIntents.has(ch.id) || (piId && seenPaymentIntents.has(piId))) continue;
+
+      const email = ch.billing_details?.email || ch.receipt_email || ch.metadata?.clientEmail || '';
+      const name = ch.billing_details?.name || ch.metadata?.clientNom || 'Client Stripe';
+      if (!email && name === 'Client Stripe') continue;
+
+      const gross = (ch.amount || 0) / 100;
+      const refunded = (ch.amount_refunded || 0) / 100;
+      const bt = ch.balance_transaction && typeof ch.balance_transaction === 'object' ? ch.balance_transaction : null;
+      const fee = bt ? (bt.fee || 0) / 100 : 0;
+      const net = Math.round((gross - refunded - fee) * 100) / 100;
+      const ht = Math.round(((gross - refunded) / 1.2) * 100) / 100;
+      const city = ch.metadata?.clientVille || ch.billing_details?.address?.city || 'Miramas';
+      const distKm = estimateDistanceFromMiramasKm(city);
+      const inferred = inferServiceFromCharge(ch.description || ch.metadata?.serviceName || '', gross);
+      const payStatus =
+        refunded >= gross && gross > 0 ? 'refunded' : refunded > 0 ? 'partially_refunded' : 'paid';
+
+      await serverIngest('upsert_booking_payment', {
+        stripe_session_id: `ch_${ch.id}`,
+        stripe_payment_intent_id: piId,
+        stripe_charge_id: ch.id,
+        stripe_invoice_id: '',
+        service_id: ch.metadata?.serviceId || inferred.id,
+        service_name: ch.metadata?.serviceName || inferred.name,
+        composition: ch.metadata?.composition || '',
+        is_vrv: inferred.id === 'vrv-drv',
+        duration_mins: 45,
+        travel_mins: Math.max(20, Math.round(distKm * 0.9)),
+        distance_km: distKm,
+        scheduled_date: ch.metadata?.date || new Date(ch.created * 1000).toISOString().slice(0, 10),
+        time_slot: ch.metadata?.timeSlot || '',
+        client_name: name,
+        client_email: email,
+        client_phone: ch.billing_details?.phone || ch.metadata?.clientTelephone || '',
+        client_city: city,
+        amount_quoted_ttc: gross,
+        amount_paid_ttc: gross,
+        amount_ht: ht,
+        amount_refunded_ttc: refunded,
+        stripe_fee_eur: fee,
+        amount_net_collected_eur: net,
+        payment_status: payStatus,
+        intervention_status: payStatus === 'refunded' ? 'cancelled' : 'scheduled',
+        funnel_step: 7,
+        acquisition_channel: 'stripe_historical_charge',
+        invoice_pdf_url: ch.receipt_url || '',
+        hosted_invoice_url: ch.receipt_url || '',
+        booked_at: new Date(ch.created * 1000).toISOString(),
+        raw_metadata: ch.metadata || {},
+      });
+
+      syncedCharges++;
+      if (scannedCharges >= 1500) break;
     }
 
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SYNC_STRIPE_FULL_YEAR', 'am_stripe_payments', null, {
-      scanned,
+      scannedSessions,
       syncedPaid,
+      scannedCharges,
+      syncedCharges,
     });
 
-    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, scanned, syncedPaid }), ctx);
+    return applyRefreshedAdminCookies(
+      NextResponse.json({
+        ok: true,
+        scanned: scannedSessions + scannedCharges,
+        syncedPaid: syncedPaid + syncedCharges,
+        syncedSessions: syncedPaid,
+        syncedHistoricalCharges: syncedCharges,
+      }),
+      ctx
+    );
   }
 
-  // Envoi manuel d'un rappel d'entretien conforme CNIL/RGPD (avec règle Curatif -> Préventif)
+  // Mise à jour de la programmation d'un équipement (forfait/lien cible ou date anniversaire)
+  if (body.action === 'update_equipment_schedule' && body.equipmentId) {
+    const patch: Record<string, any> = {};
+    if (body.recommendedServiceId) patch.recommended_service_id = String(body.recommendedServiceId);
+    if (body.nextRecommendedDate) patch.next_recommended_date = String(body.nextRecommendedDate);
+
+    if (Object.keys(patch).length === 0) {
+      return NextResponse.json({ error: 'Aucune modification fournie.' }, { status: 400 });
+    }
+
+    const { error } = await ctx.db
+      .from('am_customer_equipments')
+      .update(patch)
+      .eq('id', body.equipmentId);
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'UPDATE_EQUIPMENT_SCHEDULE', 'am_customer_equipments', body.equipmentId, patch);
+    return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
+  }
+
+  // Envoi manuel d'un rappel d'entretien conforme CNIL/RGPD (avec règle Curatif -> Préventif & personnalisation libre)
   if (body.action === 'send_retention_reminder' && body.equipmentId) {
     if (!process.env.RESEND_API_KEY) {
       return NextResponse.json({ error: 'RESEND_API_KEY manquante.' }, { status: 500 });
@@ -187,7 +323,11 @@ export async function POST(request: NextRequest) {
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.airgenergie.fr';
-    const built = buildMaintenanceReminderEmail(eq, cust, baseUrl);
+    const built = buildMaintenanceReminderEmail(eq, cust, baseUrl, {
+      subject: typeof body.customSubject === 'string' ? body.customSubject : undefined,
+      customPlainMessage: typeof body.customPlainMessage === 'string' ? body.customPlainMessage : undefined,
+      targetServiceSlug: typeof body.targetServiceSlug === 'string' ? body.targetServiceSlug : undefined,
+    });
 
     const resend = new Resend(process.env.RESEND_API_KEY);
     await resend.emails.send({
