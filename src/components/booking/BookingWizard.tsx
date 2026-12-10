@@ -545,7 +545,6 @@ Notes client : ${formData.notes || 'Aucune'}`;
           </div>
           <a
             href="tel:+33413414901"
-            onClick={() => trackFunnelStep({ stepNumber: 3, stepName: 'click_phone', serviceId: selectedService.id, valueEur: finalTotal })}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

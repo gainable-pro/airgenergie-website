@@ -36,6 +36,25 @@ export default function ConsentAndTracking() {
     });
   }, [pathname]);
 
+  // Tracking global de TOUS les clics sur le numéro de téléphone (header, hero, encart orange, footer)
+  useEffect(() => {
+    const onTelClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const link = target?.closest?.('a[href^="tel:"]') as HTMLAnchorElement | null;
+      if (!link) return;
+      const serviceSlug = pathname?.startsWith('/reservation-en-ligne/')
+        ? pathname.replace('/reservation-en-ligne/', '').split('/')[0]
+        : undefined;
+      trackFunnelStep({
+        stepNumber: 3,
+        stepName: 'click_phone',
+        serviceId: serviceSlug,
+      });
+    };
+    document.addEventListener('click', onTelClick, true);
+    return () => document.removeEventListener('click', onTelClick, true);
+  }, [pathname]);
+
   const handleAcceptAll = () => {
     saveConsentState({ analytics: true, ads: true });
     setShowBanner(false);
