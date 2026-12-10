@@ -1,4 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { isEligibleMaintenanceEquipment } from '@/lib/maintenance-reminders';
 
 function addMonthsISO(isoDate: string, months: number): string {
   const d = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
@@ -43,8 +44,9 @@ export async function syncBookingsToEquipments(db: SupabaseClient): Promise<{
   inserted: number;
   updated: number;
   deduplicated: number;
+  removedCancelled: number;
 }> {
-  const [bookingsRes, equipmentsRes, customersRes] = await Promise.all([
+  const [bookingsRes, cancelledRes, equipmentsRes, customersRes] = await Promise.all([
     db
       .from('am_bookings')
       .select(
@@ -53,15 +55,20 @@ export async function syncBookingsToEquipments(db: SupabaseClient): Promise<{
       .in('payment_status', ['paid', 'partially_refunded'])
       .neq('intervention_status', 'cancelled')
       .order('scheduled_date', { ascending: true }),
+    db
+      .from('am_bookings')
+      .select('customer_id, client_name, service_id, service_name, payment_status, intervention_status')
+      .or('payment_status.eq.refunded,intervention_status.eq.cancelled'),
     db.from('am_customer_equipments').select('*'),
     db.from('am_customers').select('id, email, full_name, stripe_customer_id'),
   ]);
 
   if (bookingsRes.error || equipmentsRes.error || customersRes.error) {
-    return { inserted: 0, updated: 0, deduplicated: 0 };
+    return { inserted: 0, updated: 0, deduplicated: 0, removedCancelled: 0 };
   }
 
   const bookings = bookingsRes.data || [];
+  const cancelledBookings = cancelledRes.data || [];
   const equipments = equipmentsRes.data || [];
   const customers = customersRes.data || [];
 
@@ -214,6 +221,19 @@ export async function syncBookingsToEquipments(db: SupabaseClient): Promise<{
   let updated = 0;
 
   for (const item of latestByPair.values()) {
+    // Ne pas programmer automatiquement les Diagnostics / Programmations / Devis
+    if (
+      !isEligibleMaintenanceEquipment({
+        id: '',
+        customer_id: item.customerId,
+        equipment_type: item.serviceKey,
+        equipment_label: item.serviceName,
+        recommended_service_id: item.serviceKey,
+      })
+    ) {
+      continue;
+    }
+
     const existing =
       existingByKey.get(`${item.customerId}::${item.serviceKey}`) ||
       (item.nameKey ? existingByKey.get(`name:${item.nameKey}::${item.serviceKey}`) : undefined);
@@ -251,5 +271,62 @@ export async function syncBookingsToEquipments(db: SupabaseClient): Promise<{
     }
   }
 
-  return { inserted, updated, deduplicated };
+  // 3. Supprimer tout rappel programmé correspondant uniquement à une réservation annulée ou remboursée intégralement
+  let removedCancelled = 0;
+  if (cancelledBookings.length > 0) {
+    const activePairs = new Set<string>();
+    for (const item of latestByPair.values()) {
+      activePairs.add(`${item.customerId}::${item.serviceKey}`);
+      if (item.nameKey) activePairs.add(`name:${item.nameKey}::${item.serviceKey}`);
+    }
+
+    const cancelledPairs = new Set<string>();
+    for (const cb of cancelledBookings) {
+      const sk = normalizeServiceKey(cb.service_id, cb.service_name);
+      if (cb.customer_id) cancelledPairs.add(`${cb.customer_id}::${sk}`);
+      const cnk = normalizeNameKey(cb.client_name);
+      if (cnk) cancelledPairs.add(`name:${cnk}::${sk}`);
+    }
+
+    const cancelledEquipmentIds: string[] = [];
+    for (const eq of cleanEquipments) {
+      const cust = customerById.get(eq.customer_id);
+      const nk = normalizeNameKey(cust?.full_name);
+      const sk = normalizeServiceKey(eq.equipment_type || eq.recommended_service_id, eq.equipment_label);
+      const isCancelled =
+        cancelledPairs.has(`${eq.customer_id}::${sk}`) ||
+        (nk ? cancelledPairs.has(`name:${nk}::${sk}`) : false);
+      const hasActivePaid =
+        activePairs.has(`${eq.customer_id}::${sk}`) ||
+        (nk ? activePairs.has(`name:${nk}::${sk}`) : false);
+
+      if (isCancelled && !hasActivePaid) {
+        cancelledEquipmentIds.push(eq.id);
+      }
+    }
+
+    if (cancelledEquipmentIds.length > 0) {
+      await db.from('am_customer_equipments').delete().in('id', cancelledEquipmentIds);
+      removedCancelled = cancelledEquipmentIds.length;
+    }
+  }
+
+  return { inserted, updated, deduplicated, removedCancelled };
+}
+
+/**
+ * Helper sûr pour le webhook Stripe (utilise la clé service role en temps réel).
+ */
+export async function syncBookingsToEquipmentsWithServiceRole(): Promise<void> {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) return;
+    const db = createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    await syncBookingsToEquipments(db);
+  } catch (err) {
+    console.error('[MaintenanceReminders] Erreur sync webhook:', err);
+  }
 }

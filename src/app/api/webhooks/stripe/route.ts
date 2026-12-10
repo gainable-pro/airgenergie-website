@@ -7,6 +7,7 @@ import {
   estimateDistanceFromMiramasKm,
 } from '@/lib/acquisition-math';
 import { sendGoogleAdsServerConversion } from '@/lib/google-conversions-server';
+import { syncBookingsToEquipmentsWithServiceRole } from '@/lib/maintenance-reminders-server';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_dummy', {
   apiVersion: '2024-06-20',
@@ -198,6 +199,8 @@ export async function POST(request: NextRequest) {
         clientPhone: meta.clientTelephone || fullSession.customer_details?.phone || null,
         consentAdsGranted: meta.consentAds === 'true',
       });
+      // Programmation systématique immédiate du rappel J-2 mois (Entretiens uniquement, Curatif -> Préventif)
+      await syncBookingsToEquipmentsWithServiceRole();
     }
   }
 
@@ -311,6 +314,11 @@ export async function POST(request: NextRequest) {
           booked_at: new Date(linked.created * 1000).toISOString(),
           raw_metadata: meta,
         });
+
+        // Si remboursement intégral : retire immédiatement le rappel programmé
+        if (isFullRefund) {
+          await syncBookingsToEquipmentsWithServiceRole();
+        }
       }
     }
   }
