@@ -235,7 +235,7 @@ export default function AdminFidelisationPage() {
         setFeedback(`❌ ${json.error || 'Erreur lors de la synchronisation Stripe'}`);
       } else {
         setFeedback(
-          `✅ Synchronisation Stripe (année complète) terminée : ${json.syncedPaid} réservations payées importées (${json.syncedSessions ?? 0} sessions récentes + ${json.syncedHistoricalCharges ?? 0} paiements historiques Wix/Stripe).`
+          `✅ Sync Stripe (24 mois + Clients) terminée : ${json.emailsBackfilled ?? 0} e-mail(s) récupéré(s) depuis Stripe, ${json.syncedPaid} réservations importées, ${json.deduplicated ?? 0} doublon(s) nettoyé(s).`
         );
         await load();
       }

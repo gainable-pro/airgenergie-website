@@ -12,7 +12,7 @@ import {
   buildMaintenanceReminderEmail,
   isEligibleMaintenanceEquipment,
 } from '@/lib/maintenance-reminders';
-import { syncBookingsToEquipments } from '@/lib/maintenance-reminders-server';
+import { normalizeNameKey, syncBookingsToEquipments } from '@/lib/maintenance-reminders-server';
 
 export async function GET() {
   const ctx = await verifyAdminRequest();
@@ -70,24 +70,74 @@ export async function POST(request: NextRequest) {
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true }), ctx);
   }
 
-  // Synchronisation complète des réservations Stripe payées sur les 12 derniers mois (année complète)
+  // Synchronisation complète des réservations & clients Stripe (24 mois + liste complète des Clients Stripe pour récupérer 100% des e-mails)
   if (body.action === 'sync_stripe_full_year') {
     const stripeKey = process.env.STRIPE_SECRET_KEY;
     if (!stripeKey) {
       return NextResponse.json({ error: 'STRIPE_SECRET_KEY absente dans les variables serveur.' }, { status: 400 });
     }
     const stripe = new Stripe(stripeKey, { apiVersion: '2024-06-20' });
-    const oneYearAgoUnix = Math.floor((Date.now() - 366 * 24 * 60 * 60 * 1000) / 1000);
+    const twoYearsAgoUnix = Math.floor((Date.now() - 730 * 24 * 60 * 60 * 1000) / 1000);
+
+    // 0. Récupérer TOUS les clients Stripe (stripe.customers.list) pour compléter 100% des e-mails manquants
+    const { data: localCustomers } = await ctx.db
+      .from('am_customers')
+      .select('id, full_name, email, stripe_customer_id');
+
+    const localByNormName = new Map<string, Array<{ id: string; email: string | null; stripe_customer_id: string | null }>>();
+    const localByStripeId = new Map<string, { id: string; email: string | null }>();
+    for (const lc of localCustomers || []) {
+      const nk = normalizeNameKey(lc.full_name);
+      if (nk) {
+        const list = localByNormName.get(nk) || [];
+        list.push(lc);
+        localByNormName.set(nk, list);
+      }
+      if (lc.stripe_customer_id) {
+        localByStripeId.set(lc.stripe_customer_id, lc);
+      }
+    }
+
+    let emailsBackfilled = 0;
+    let scannedStripeCustomers = 0;
+    for await (const sc of stripe.customers.list({ limit: 100 })) {
+      scannedStripeCustomers++;
+      const scEmail = sc.email ? sc.email.trim().toLowerCase() : '';
+      if (!scEmail) continue;
+
+      const candidateNames = [normalizeNameKey(sc.name), normalizeNameKey(sc.description)].filter(Boolean);
+      const matchedIds = new Set<string>();
+
+      const byId = localByStripeId.get(sc.id);
+      if (byId && !byId.email) matchedIds.add(byId.id);
+
+      for (const cn of candidateNames) {
+        const list = localByNormName.get(cn) || [];
+        for (const lc of list) {
+          if (!lc.email) matchedIds.add(lc.id);
+        }
+      }
+
+      for (const cid of matchedIds) {
+        const { error } = await ctx.db
+          .from('am_customers')
+          .update({ email: scEmail, stripe_customer_id: sc.id })
+          .eq('id', cid);
+        if (!error) emailsBackfilled++;
+      }
+
+      if (scannedStripeCustomers >= 2000) break;
+    }
 
     let scannedSessions = 0;
     let syncedPaid = 0;
     let syncedCharges = 0;
     const seenPaymentIntents = new Set<string>();
 
-    // 1. Toutes les Checkout Sessions payées sur 12 mois (site Next.js)
+    // 1. Toutes les Checkout Sessions payées sur 24 mois (site Next.js)
     for await (const s of stripe.checkout.sessions.list({
       limit: 100,
-      created: { gte: oneYearAgoUnix },
+      created: { gte: twoYearsAgoUnix },
       expand: ['data.payment_intent.latest_charge.balance_transaction', 'data.invoice'],
     })) {
       scannedSessions++;
@@ -188,7 +238,7 @@ export async function POST(request: NextRequest) {
     let scannedCharges = 0;
     for await (const ch of stripe.charges.list({
       limit: 100,
-      created: { gte: oneYearAgoUnix },
+      created: { gte: twoYearsAgoUnix },
       expand: ['data.balance_transaction', 'data.customer'],
     })) {
       scannedCharges++;
@@ -266,11 +316,17 @@ export async function POST(request: NextRequest) {
       if (scannedCharges >= 1500) break;
     }
 
+    // Déduplique et synchronise am_bookings -> am_customer_equipments immédiatement après import
+    const eqSync = await syncBookingsToEquipments(ctx.db);
+
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SYNC_STRIPE_FULL_YEAR', 'am_stripe_payments', null, {
+      scannedStripeCustomers,
+      emailsBackfilled,
       scannedSessions,
       syncedPaid,
       scannedCharges,
       syncedCharges,
+      deduplicated: eqSync.deduplicated,
     });
 
     return applyRefreshedAdminCookies(
@@ -280,6 +336,8 @@ export async function POST(request: NextRequest) {
         syncedPaid: syncedPaid + syncedCharges,
         syncedSessions: syncedPaid,
         syncedHistoricalCharges: syncedCharges,
+        emailsBackfilled,
+        deduplicated: eqSync.deduplicated,
       }),
       ctx
     );
