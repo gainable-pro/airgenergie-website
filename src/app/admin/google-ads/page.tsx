@@ -195,7 +195,11 @@ function GoogleAdsContent() {
       setMsg(`❌ ${json.error}`);
       return;
     }
-    setMsg(`✅ Synchronisation réussie : ${json.syncedRows} lignes de performances récupérées depuis votre compte Google Ads.`);
+    const scheduleNote =
+      json.removedAdSchedules > 0
+        ? ` • Restriction horaire supprimée (${json.removedAdSchedules} plages retirées → diffusion 24h/24 et 7j/7 activée)`
+        : '';
+    setMsg(`✅ Synchronisation réussie : ${json.syncedRows} lignes de performances récupérées depuis votre compte Google Ads.${scheduleNote}`);
     load();
   };
 

@@ -256,8 +256,8 @@ function buildCampaignProposalConfig(params: {
     keywords,
     negativeKeywords: DEFAULT_NEGATIVE_KEYWORDS,
     adSchedule: {
-      days: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'],
-      hours: '08:30 - 18:00 (Europe/Paris)',
+      days: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'],
+      hours: '24h/24 • 7j/7 (Toujours en ligne, sans limitation)',
       locationOption: 'PRESENCE_ONLY',
       networks: 'Google Search uniquement (Display & Partenaires désactivés)',
     },
@@ -317,7 +317,55 @@ const AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000;
 async function syncGoogleAdsMetricsNow(
   db: Parameters<typeof logAdminAudit>[0],
   adsAuth: { accessToken: string; customerId: string; projectId: string }
-): Promise<{ ok: boolean; syncedRows: number; error?: string }> {
+): Promise<{ ok: boolean; syncedRows: number; removedAdSchedules?: number; error?: string }> {
+  const adsHeaders = {
+    Authorization: `Bearer ${adsAuth.accessToken}`,
+    'Content-Type': 'application/json',
+    'x-goog-user-project': adsAuth.projectId,
+  };
+
+  // Suppression automatique de toute restriction de calendrier (AD_SCHEDULE) pour garantir une diffusion 24h/24 et 7j/7
+  let removedAdSchedules = 0;
+  try {
+    const schedRes = await fetch(
+      `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: adsHeaders,
+        body: JSON.stringify({
+          query: `
+            SELECT campaign_criterion.resource_name
+            FROM campaign_criterion
+            WHERE campaign.status != 'REMOVED'
+              AND campaign.advertising_channel_type = 'SEARCH'
+              AND campaign_criterion.type = 'AD_SCHEDULE'
+          `,
+        }),
+      }
+    );
+    if (schedRes.ok) {
+      const schedJson = await schedRes.json();
+      const removeOps = (schedJson.results || [])
+        .map((r: { campaignCriterion?: { resourceName?: string } }) => r.campaignCriterion?.resourceName)
+        .filter(Boolean)
+        .map((resourceName: string) => ({ remove: resourceName }));
+      if (removeOps.length > 0) {
+        const delSchedRes = await fetch(
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaignCriteria:mutate`,
+          {
+            method: 'POST',
+            headers: adsHeaders,
+            body: JSON.stringify({ operations: removeOps }),
+          }
+        );
+        if (delSchedRes.ok) {
+          removedAdSchedules = removeOps.length;
+        }
+      }
+    }
+  } catch {
+    // Non bloquant pour la synchro des métriques
+  }
   const todayParis = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const gaqlQuery = `
@@ -443,7 +491,7 @@ async function syncGoogleAdsMetricsNow(
     .update({ last_synced_at: new Date().toISOString() })
     .eq('provider', 'google_ads');
 
-  return { ok: true, syncedRows };
+  return { ok: true, syncedRows, removedAdSchedules };
 }
 
 export async function GET() {
@@ -580,9 +628,17 @@ export async function POST(request: NextRequest) {
 
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SYNC_GOOGLE_ADS_LIVE', 'am_ads_metrics_daily', null, {
       syncedRows: syncRes.syncedRows,
+      removedAdSchedules: syncRes.removedAdSchedules || 0,
     });
 
-    return applyRefreshedAdminCookies(NextResponse.json({ ok: true, syncedRows: syncRes.syncedRows }), ctx);
+    return applyRefreshedAdminCookies(
+      NextResponse.json({
+        ok: true,
+        syncedRows: syncRes.syncedRows,
+        removedAdSchedules: syncRes.removedAdSchedules || 0,
+      }),
+      ctx
+    );
   }
 
   // 3. Kill-Switch d'urgence
@@ -816,21 +872,7 @@ export async function POST(request: NextRequest) {
               },
             },
           },
-          // Horaires : lundi-samedi 08h30 - 18h00
-          ...['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'].map((day) => ({
-            campaignCriterionOperation: {
-              create: {
-                campaign: campaignTempRes,
-                adSchedule: {
-                  dayOfWeek: day,
-                  startHour: 8,
-                  startMinute: 'THIRTY',
-                  endHour: 18,
-                  endMinute: 'ZERO',
-                },
-              },
-            },
-          })),
+          // Diffusion 24h/24 et 7j/7 : aucune restriction adSchedule ajoutée
         ];
 
         const batchRes = await fetch(
@@ -1522,8 +1564,8 @@ export async function POST(request: NextRequest) {
   // ACTION 10: Mettre à jour toutes les URLs de la campagne live (RSA + Sitelinks)
   // vers la nouvelle page dédiée /reservation-en-ligne/entretien-climatisation-preventive
   // ---------------------------------------------------------------------------
-  if (action === 'update_landing_urls') {
-    const adsAuth = await getGoogleAdsAccessToken(ctx.db);
+  if (body.action === 'update_landing_urls') {
+    const adsAuth = await getGoogleAdsAccessContext(ctx.db);
     if (!adsAuth) {
       return NextResponse.json({ error: 'Compte Google Ads non connecté.' }, { status: 400 });
     }
@@ -1532,7 +1574,11 @@ export async function POST(request: NextRequest) {
     const NEW_PATH = '/reservation-en-ligne/entretien-climatisation-preventive';
     const NEW_FULL_URL = `https://www.airgenergie.fr${NEW_PATH}`;
 
-    const headers = buildGoogleAdsHeaders(adsAuth);
+    const headers = {
+      Authorization: `Bearer ${adsAuth.accessToken}`,
+      'Content-Type': 'application/json',
+      'x-goog-user-project': adsAuth.projectId,
+    };
     const { data: latestProp } = await ctx.db
       .from('am_ads_proposals')
       .select('id, google_ads_campaign_id')
