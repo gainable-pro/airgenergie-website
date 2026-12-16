@@ -239,7 +239,7 @@ export async function sendCustomerConfirmationEmail(booking: CustomerConfirmatio
 
         <div style="text-align: center; font-size: 12px; color: #94a3b8; margin-top: 20px;">
           Air G Énergie — Spécialiste Climatisation & Pompes à Chaleur Bouches-du-Rhône<br/>
-          Siège social : Miramas • Intervention 70 km • Qualifié RGE
+          Siège social : Miramas • Intervention 70 km • Expert Vérifié Gainable.fr
         </div>
       </div>
     `;

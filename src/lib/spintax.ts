@@ -44,7 +44,7 @@ const TRUST_CALLOUTS = [
 const BENEFITS = [
   [
     "Bilan thermique offert avant toute installation",
-    "Artisan qualifié RGE QualiPAC & Expert Vérifié Gainable.fr",
+    "Expert Certifié & Expert Vérifié Gainable.fr",
     "Garantie décennale et matériel grandes marques (Daikin, Mitsubishi...)",
     "Contrats de maintenance personnalisés"
   ],

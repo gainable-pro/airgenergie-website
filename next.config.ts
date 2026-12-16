@@ -189,7 +189,7 @@ const nextConfig: NextConfig = {
 
       // Catch-alls pour les anciens sitemaps dynamiques Wix (supprime les 404 GSC & Bing)
       { source: '/installation-climatisation/:path*', destination: '/climatisation', permanent: true },
-      { source: '/pompe-a-chaleur/:path*', destination: '/pompe-a-chaleur', permanent: true },
+      { source: '/pompe-a-chaleur/:path+', destination: '/pompe-a-chaleur', permanent: true },
       { source: '/entretien-climatisation/:path*', destination: '/entretien', permanent: true },
     ];
   },

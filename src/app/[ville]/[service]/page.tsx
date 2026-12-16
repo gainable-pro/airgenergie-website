@@ -30,8 +30,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     const titleMap: Record<string, string> = {
         'entretien': `Entretien Clim ${cityName} dès 156€ | Air G Énergie`,
-        'climatisation': `Installateur Clim ${cityName} RGE | Air G Énergie`,
-        'pompe-a-chaleur': `Pompe à Chaleur ${cityName} RGE | Air G Énergie`,
+        'climatisation': `Installateur Clim ${cityName} | Air G Énergie`,
+        'pompe-a-chaleur': `Pompe à Chaleur ${cityName} | Air G Énergie`,
         'gainable': `Clim Gainable ${cityName} Airzone | Air G Énergie`,
         'drv-cta': `Clim Pro VRV/DRV ${cityName} | Air G Énergie`,
     };
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const isEntretien = service === 'entretien';
     const customDesc = isEntretien
         ? `Entretien climatisation, gainable et PAC à ${cityName} dès 156€ TTC. Désinfection biocide, contrôle fluide et attestation Cerfa (Décret 2020-912). RDV en ligne sous 48h.`
-        : `Installation et dépannage ${serviceName.toLowerCase()} à ${cityName} par Air G Énergie, artisan certifié RGE QualiPAC. Daikin, Mitsubishi, Airzone. Étude thermique & devis gratuit sous 48h.`;
+        : `Installation et dépannage ${serviceName.toLowerCase()} à ${cityName} par Air G Énergie, Expert Certifié & Vérifié Gainable.fr. Daikin, Mitsubishi, Airzone. Étude thermique & devis gratuit sous 48h.`;
 
     return {
         title: customTitle,
@@ -72,8 +72,8 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
 
     const h1Map: Record<string, string> = {
         'entretien': `Entretien Climatisation & Pompe à Chaleur à ${cityName}`,
-        'climatisation': `Installation Climatisation Réversible RGE à ${cityName}`,
-        'pompe-a-chaleur': `Installation Pompe à Chaleur Air/Eau RGE à ${cityName}`,
+        'climatisation': `Installation Climatisation Réversible à ${cityName}`,
+        'pompe-a-chaleur': `Installation Pompe à Chaleur Air/Eau à ${cityName}`,
         'gainable': `Installation Climatisation Gainable Airzone à ${cityName}`,
         'drv-cta': `Climatisation Tertiaire VRV / DRV & CTA à ${cityName}`,
     };
@@ -100,8 +100,8 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
         ]
         : [
             {
-                q: `Qui choisir pour installer une climatisation ou PAC RGE à ${cityName} ?`,
-                a: `Air G Énergie (SARL, SIREN 909 266 256, basée à Miramas) est un artisan frigoriste certifié RGE QualiPAC et titulaire de l'attestation de capacité fluides frigorigènes. Nous intervenons à ${cityName} pour l'étude thermique gratuite, la pose et la mise en service sans sous-traitance.`
+                q: `Qui choisir pour installer une climatisation ou PAC à ${cityName} ?`,
+                a: `Air G Énergie (SARL, SIREN 909 266 256, basée à Miramas) est un expert frigoriste certifié, reconnu Expert Vérifié Gainable.fr et titulaire de l'attestation de capacité fluides frigorigènes. Nous intervenons à ${cityName} pour l'étude thermique gratuite, la pose et la mise en service sans sous-traitance.`
             },
             ...(cityData?.faq?.slice(0, 4) || [])
         ];
@@ -217,11 +217,11 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
                         <p style={{ margin: 0, fontSize: '1.02rem', lineHeight: '1.75', color: '#0F172A' }}>
                             {service === 'entretien' ? (
                                 <>
-                                    <strong>En bref :</strong> Pour l&apos;entretien de votre climatisation ou pompe à chaleur à <strong>{cityName}</strong>, <strong>Air G Énergie</strong> (artisan frigoriste certifié RGE QualiPAC à Miramas, SIREN 909 266 256) intervient sous <strong>48h</strong> dès <strong>156 € TTC</strong> (nettoyage biocide ou vapeur 100 °C, contrôle fluide frigorigène et remise immédiate de l&apos;<strong>attestation Cerfa Décret n° 2020-912</strong>).
+                                    <strong>En bref :</strong> Pour l&apos;entretien de votre climatisation ou pompe à chaleur à <strong>{cityName}</strong>, <strong>Air G Énergie</strong> (expert frigoriste certifié &amp; Expert Vérifié Gainable.fr à Miramas, SIREN 909 266 256) intervient sous <strong>48h</strong> dès <strong>156 € TTC</strong> (nettoyage biocide ou vapeur 100 °C, contrôle fluide frigorigène et remise immédiate de l&apos;<strong>attestation Cerfa Décret n° 2020-912</strong>).
                                 </>
                             ) : (
                                 <>
-                                    <strong>En bref :</strong> Pour votre projet de <strong>{serviceName.toLowerCase()}</strong> à <strong>{cityName}</strong>, <strong>Air G Énergie</strong> (artisan certifié <strong>RGE QualiPAC</strong> à Miramas, garantie décennale) réalise votre étude thermique gratuite sous 48h et pose sans sous-traitance les gammes Daikin, Mitsubishi Electric, Hitachi et Airzone, éligibles aux aides MaPrimeRénov&apos; et CEE.
+                                    <strong>En bref :</strong> Pour votre projet de <strong>{serviceName.toLowerCase()}</strong> à <strong>{cityName}</strong>, <strong>Air G Énergie</strong> (<strong>Expert Certifié &amp; Vérifié Gainable.fr</strong> à Miramas, garantie décennale) réalise votre étude thermique gratuite sous 48h et pose sans sous-traitance les gammes Daikin, Mitsubishi Electric, Hitachi et Airzone.
                                 </>
                             )}
                         </p>
@@ -249,7 +249,7 @@ export default async function DynamicSeoMatrixPage({ params }: PageProps) {
                             Tarifs d&apos;entretien &amp; dépannage à {cityName} (TTC — Attestation Cerfa incluse)
                         </h2>
                         <p style={{ fontSize: '0.98rem', color: '#334155', lineHeight: '1.7', marginBottom: '1.25rem' }}>
-                            Conformément au <strong>décret n° 2020-912</strong>, l&apos;entretien des systèmes thermodynamiques de 4 à 70 kW est obligatoire au moins tous les 2 ans. Nos frigoristes certifiés RGE QualiPAC basés à Miramas interviennent sous 48h à <strong>{cityName}</strong> à tarifs transparents :
+                            Conformément au <strong>décret n° 2020-912</strong>, l&apos;entretien des systèmes thermodynamiques de 4 à 70 kW est obligatoire au moins tous les 2 ans. Nos frigoristes certifiés basés à Miramas interviennent sous 48h à <strong>{cityName}</strong> à tarifs transparents :
                         </p>
                         <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.5rem 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.65rem', fontSize: '0.92rem', color: '#0F172A' }}>
                             <li>• <Link href="/reservation-en-ligne/preventive" style={{ color: '#0077B6', fontWeight: '700' }}>Entretien Mono-Split préventif</Link> : <strong>156 € TTC</strong></li>

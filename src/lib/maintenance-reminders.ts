@@ -346,7 +346,7 @@ export function buildMaintenanceReminderEmail(
         </p>
         <p style="font-size:13px;color:#64748B;margin-top:14px;">
           À très bientôt,<br/>
-          <strong>L’équipe Air G Énergie</strong> — Artisan frigoriste certifié RGE QualiPAC<br/>
+          <strong>L’équipe Air G Énergie</strong> — Expert frigoriste certifié &amp; Expert Vérifié Gainable.fr<br/>
           3 rue du Pourra, 13140 Miramas • <a href="${baseUrl}" style="color:#0091DA;text-decoration:none;">www.airgenergie.fr</a>
         </p>
         <hr style="border:none;border-top:1px solid #E2E8F0;margin:20px 0;" />

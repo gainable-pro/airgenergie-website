@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface Partner {
   id: string;
@@ -14,10 +14,10 @@ interface Partner {
 const PARTNERS: Partner[] = [
   {
     id: 'gainable-fr',
-    name: 'GAINABLE.FR',
-    subtitle: 'Études & Solutions Gainables',
-    url: 'https://www.gainable.fr',
-    logoImg: '/images/partners/gainable.png'
+    name: 'GAINABLE.FR — Expert Vérifié',
+    subtitle: 'Profil Officiel Air G Énergie',
+    url: 'https://www.gainable.fr/pro/climatisation-pompe-a-chaleur-miramas-air-g-energie-8907',
+    logoImg: '/images/badge-expert-verifie-gainable.jpg'
   },
   {
     id: 'toferbat',
@@ -37,7 +37,7 @@ const PARTNERS: Partner[] = [
     id: 'smb13',
     name: 'SMB13',
     subtitle: 'Rénovation Bouches-du-Rhône',
-    url: 'http://smb13.fr',
+    url: 'https://smb13.com/',
     logoImg: '/images/partners/smb13.png'
   },
   {
@@ -164,21 +164,33 @@ export default function PartnersCarousel() {
     >
       <div className="container">
         {/* Section Header */}
-        <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
-          <h2 
-            style={{ 
-              fontSize: 'clamp(1.6rem, 3.5vw, 2.2rem)', 
-              color: '#0091DA', 
-              fontWeight: '800', 
+        <div style={{ textAlign: 'center', marginBottom: '1.35rem' }}>
+          <span
+            style={{
+              display: 'inline-block',
+              fontSize: '0.74rem',
+              fontWeight: 700,
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
+              color: 'var(--primary-blue)',
+              marginBottom: '0.35rem'
+            }}
+          >
+            Réseau &amp; Fabricants
+          </span>
+          <h2 
+            style={{ 
+              fontSize: 'clamp(1.45rem, 2.8vw, 1.9rem)', 
+              color: '#0F172A', 
+              fontWeight: '800', 
+              letterSpacing: '-0.02em',
               margin: 0
             }}
           >
-            NOS PARTENAIRES
+            Nos Partenaires de Confiance
           </h2>
-          <p style={{ color: '#64748B', marginTop: '0.5rem', fontSize: '1.025rem' }}>
-            Un réseau de confiance et des fabricants leaders du génie climatique. Cliquez sur un logo pour visiter leur site.
+          <p style={{ color: '#64748B', marginTop: '0.4rem', fontSize: '0.98rem', marginBottom: 0 }}>
+            Des fabricants leaders du génie climatique et un réseau local engagé. Cliquez sur un logo pour visiter leur site.
           </p>
         </div>
 

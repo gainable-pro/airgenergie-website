@@ -81,7 +81,7 @@ export default async function RootLayout({
     "name": "Air G Énergie",
     "legalName": "Air G Énergie SARL",
     "alternateName": ["Airgenergie", "AIR G Energie"],
-    "description": "Artisan frigoriste certifié RGE QualiPAC à Miramas : installation, entretien avec attestation Cerfa (dès 156 € TTC) et dépannage de climatisation réversible, gainable, pompe à chaleur, ballon thermodynamique, VMC et VRV/DRV dans les Bouches-du-Rhône.",
+    "description": "Expert frigoriste certifié & Expert Vérifié Gainable.fr à Miramas : installation, entretien avec attestation Cerfa (dès 156 € TTC) et dépannage de climatisation réversible, gainable, pompe à chaleur, ballon thermodynamique, VMC et VRV/DRV dans les Bouches-du-Rhône.",
     "url": domain,
     "logo": `${domain}/logo.png`,
     "image": `${domain}/images/hero-technician-ac.png`,
@@ -150,7 +150,7 @@ export default async function RootLayout({
       {
         "@type": "EducationalOccupationalCredential",
         "credentialCategory": "certification",
-        "name": "Qualification RGE QualiPAC"
+        "name": "Label Expert Vérifié Gainable.fr"
       },
       {
         "@type": "EducationalOccupationalCredential",

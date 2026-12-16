@@ -74,7 +74,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                 'author': {
                     '@type': 'Person',
                     'name': 'Maroan Gharib',
-                    'jobTitle': 'Gérant — Artisan frigoriste certifié RGE QualiPAC',
+                    'jobTitle': 'Gérant — Expert frigoriste certifié & Expert Vérifié Gainable.fr',
                     'worksFor': { '@id': `${CANONICAL_DOMAIN}/#organization` }
                 },
                 'publisher': { '@id': `${CANONICAL_DOMAIN}/#organization` }
@@ -148,7 +148,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem', color: '#64748B', fontSize: '0.95rem' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <User size={18} />
-                            <span>Par <strong>Maroan Gharib</strong> — Frigoriste RGE</span>
+                            <span>Par <strong>Maroan Gharib</strong> — Expert Frigoriste Certifié</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <Calendar size={18} />

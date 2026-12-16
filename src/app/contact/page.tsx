@@ -73,10 +73,32 @@ export default function ContactPage() {
 
     return (
         <div className="contact-page">
-            <section style={{ background: '#0F172A', color: 'white', padding: '3rem 0', textAlign: 'center' }}>
+            <section style={{
+                background: 'linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%)',
+                borderBottom: '1px solid #E2E8F0',
+                padding: '3rem 0',
+                textAlign: 'center'
+            }}>
                 <div className="container">
-                    <h1 style={{ color: 'white' }}>Contact &amp; Devis Gratuit Climatisation et PAC (Bouches-du-Rhône)</h1>
-                    <p style={{ color: '#CBD5E1' }}>Artisan frigoriste RGE QualiPAC à Miramas — Réponse sous 24h ouvrées, visite technique et devis gratuits sans engagement.</p>
+                    <span style={{
+                        display: 'inline-block',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.07em',
+                        color: 'var(--primary-blue)',
+                        background: 'rgba(0, 145, 218, 0.1)',
+                        border: '1px solid rgba(0, 145, 218, 0.18)',
+                        padding: '0.35rem 0.85rem',
+                        borderRadius: '999px',
+                        marginBottom: '0.9rem'
+                    }}>
+                        Réponse sous 24h &bull; Étude Gratuite
+                    </span>
+                    <h1 style={{ color: '#0F172A', marginBottom: '0.75rem' }}>Contact &amp; Devis Gratuit Climatisation et PAC (Bouches-du-Rhône)</h1>
+                    <p style={{ color: 'var(--text-gray)', maxWidth: '680px', margin: '0 auto' }}>
+                        Expert en climatisation certifié &amp; Expert Vérifié Gainable.fr à Miramas — Réponse sous 24h ouvrées, visite technique et devis gratuits sans engagement.
+                    </p>
                 </div>
             </section>
 
@@ -88,18 +110,18 @@ export default function ContactPage() {
                         <h2 style={{ marginBottom: '2rem' }}>Nos Coordonnées</h2>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                                <div style={{ background: '#FF6B00', padding: '1rem', borderRadius: '50%', color: 'white' }}>
-                                    <Phone size={24} />
+                                <div style={{ background: 'rgba(0, 145, 218, 0.1)', padding: '0.95rem', borderRadius: '50%', color: 'var(--primary-blue)' }}>
+                                    <Phone size={22} />
                                 </div>
                                 <div>
                                     <p style={{ fontWeight: 'bold', margin: 0 }}>Téléphone</p>
-                                    <a href="tel:0413414901" style={{ fontSize: '1.2rem' }}>04 13 41 49 01</a>
+                                    <a href="tel:0413414901" style={{ fontSize: '1.15rem', color: 'var(--primary-blue)', fontWeight: 600 }}>04 13 41 49 01</a>
                                 </div>
                             </div>
 
                             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                                <div style={{ background: '#0F172A', padding: '1rem', borderRadius: '50%', color: 'white' }}>
-                                    <Mail size={24} />
+                                <div style={{ background: '#F1F5F9', padding: '0.95rem', borderRadius: '50%', color: '#0F172A' }}>
+                                    <Mail size={22} />
                                 </div>
                                 <div>
                                     <p style={{ fontWeight: 'bold', margin: 0 }}>Email</p>
@@ -108,12 +130,12 @@ export default function ContactPage() {
                             </div>
 
                             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                                <div style={{ background: '#0F172A', padding: '1rem', borderRadius: '50%', color: 'white' }}>
-                                    <MapPin size={24} />
+                                <div style={{ background: '#F1F5F9', padding: '0.95rem', borderRadius: '50%', color: '#0F172A' }}>
+                                    <MapPin size={22} />
                                 </div>
                                 <div>
                                     <p style={{ fontWeight: 'bold', margin: 0 }}>Siège Social</p>
-                                    <p style={{ margin: 0 }}>Zone Industrielle<br />13140 Miramas</p>
+                                    <p style={{ margin: 0, color: 'var(--text-gray)' }}>3 rue du Pourra, Les Bastides de Bauquières<br />13140 Miramas</p>
                                 </div>
                             </div>
                         </div>

@@ -46,7 +46,7 @@ export default function DrvCtaPage() {
                     />
                 </div>
                 <div className="container" style={{ position: 'relative', zIndex: 1 }}>
-                    <h1 style={{ fontSize: '3rem', marginBottom: '1.5rem', fontWeight: '700' }}>
+                    <h1 style={{ color: 'white', fontSize: '3rem', marginBottom: '1.5rem', fontWeight: '700' }}>
                         Solutions Tertiaires &amp; Industrielles : DRV / VRV &amp; CTA
                     </h1>
                     <p style={{ fontSize: '1.25rem', maxWidth: '700px', lineHeight: '1.6', marginBottom: '2rem' }}>

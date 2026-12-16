@@ -13,7 +13,7 @@ export default function Footer() {
                 <div className={styles.col}>
                     <h3 className={styles.colTitle}>Air G Énergie</h3>
                     <p className={styles.description}>
-                        Artisan frigoriste RGE QualiPAC à Miramas et dans les Bouches-du-Rhône.
+                        Expert frigoriste certifié &amp; Expert Vérifié Gainable.fr à Miramas et dans les Bouches-du-Rhône.
                         Installation, entretien Cerfa et dépannage.
                     </p>
                     <div className={styles.contactInfo}>
@@ -79,7 +79,7 @@ export default function Footer() {
                         </Link>
                     </p>
                     <p style={{ opacity: 0.85, fontSize: '0.8rem' }}>
-                        Partenaire certifié <a href="https://www.gainable.fr" target="_blank" rel="noopener" style={{ textDecoration: 'underline', color: 'inherit' }}>Gainable.fr - Réseau Climatisation & Pompes à Chaleur</a>
+                        Expert Vérifié <a href="https://www.gainable.fr/pro/climatisation-pompe-a-chaleur-miramas-air-g-energie-8907" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', color: 'inherit' }}>Gainable.fr - Profil officiel Air G Énergie</a>
                     </p>
                 </div>
             </div>

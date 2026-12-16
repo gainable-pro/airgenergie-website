@@ -528,7 +528,7 @@ const SERVICE_SEO_META: Record<string, { title: string; desc: string }> = {
   },
   devis: {
     title: "Devis Climatisation & PAC Gratuit (0€) | Bouches-du-Rhône",
-    desc: "Étude thermique et devis d'installation gratuit sous 48h dans les Bouches-du-Rhône (jusqu'à 100 km autour de Miramas) par artisan certifié RGE QualiPAC.",
+    desc: "Étude thermique et devis d'installation gratuit sous 48h dans les Bouches-du-Rhône (jusqu'à 100 km autour de Miramas) par un expert frigoriste certifié & Expert Vérifié Gainable.fr.",
   },
   'reprogrammation-thermostat': {
     title: "Re-programmation Thermostat Airzone 200€ TTC (13) | Réglage",
@@ -868,7 +868,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                       <Check size={14} style={{ color: '#48BB78' }} /> Assurance Décennale et Responsabilité Civile
                     </li>
                     <li style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <Check size={14} style={{ color: '#48BB78' }} /> Expert Vérifié Gainable.fr &amp; RGE QualiPAC
+                      <Check size={14} style={{ color: '#48BB78' }} /> Expert Vérifié Gainable.fr &amp; Expert Certifié
                     </li>
                   </ul>
                   <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #F1F5F9', display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.84rem' }}>

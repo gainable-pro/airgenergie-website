@@ -217,8 +217,8 @@ export default function GoogleReviewsCarousel() {
               </div>
               <div style={{ textAlign: 'left' }}>
                 <span style={{ fontSize: '1.6rem', fontWeight: '800', color: '#0F172A', lineHeight: 1 }}>5 / 5</span>
-                <span style={{ fontSize: '0.85rem', color: '#64748B', display: 'block', marginTop: '0.2rem' }}>
-                  Basé sur les avis Google Business Profile Air G Énergie
+                <span style={{ fontSize: '0.88rem', color: '#475569', fontWeight: 600, display: 'block', marginTop: '0.2rem' }}>
+                  Plus de 212 avis 5 étoiles sur Google Business
                 </span>
               </div>
             </div>
@@ -457,7 +457,7 @@ export default function GoogleReviewsCarousel() {
               e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.04)';
             }}
           >
-            Consulter tous les avis sur notre fiche Google Business
+            Voir nos +212 avis 5 étoiles sur Google
             <ExternalLink size={18} />
           </a>
         </div>

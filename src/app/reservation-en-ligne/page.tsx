@@ -6,7 +6,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const alternates = await getSeoAlternates('/reservation-en-ligne');
   return {
     title: "Entretien Clim & PAC dès 156€ TTC (13) | Réservation 48h",
-    description: "Réservez votre entretien climatisation, gainable, PAC ou VMC en ligne dans les Bouches-du-Rhône dès 156€ TTC. Créneau 48h, artisan RGE, attestation Cerfa incluse.",
+    description: "Réservez votre entretien climatisation, gainable, PAC ou VMC en ligne dans les Bouches-du-Rhône dès 156€ TTC. Créneau 48h, Expert Certifié, attestation Cerfa incluse.",
     alternates,
     openGraph: {
       title: "Entretien Clim & PAC dès 156€ TTC (13) | Réservation 48h | Air G Énergie",

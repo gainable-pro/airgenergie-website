@@ -336,7 +336,7 @@ export default function ReservationClient() {
             Réservation d&apos;Entretien Climatisation, PAC &amp; VMC dans les Bouches-du-Rhône (dès 156 € TTC)
           </h1>
           <p style={{ fontSize: '1.15rem', maxWidth: '780px', lineHeight: '1.65', marginBottom: '2rem', color: 'rgba(255,255,255,0.95)' }}>
-            Réservez en 2 minutes votre entretien annuel de climatisation réversible, gainable, pompe à chaleur Air/Eau ou VMC autour de <strong>Miramas, Salon-de-Provence, Aix-en-Provence, Istres, Martigues, Marseille et Arles</strong>. Tarifs transparents dès <strong>156 € TTC</strong>, créneau en temps réel sous 48h, artisan frigoriste certifié RGE et <strong>attestation Cerfa obligatoire</strong> incluse.
+            Réservez en 2 minutes votre entretien annuel de climatisation réversible, gainable, pompe à chaleur Air/Eau ou VMC autour de <strong>Miramas, Salon-de-Provence, Aix-en-Provence, Istres, Martigues, Marseille et Arles</strong>. Tarifs transparents dès <strong>156 € TTC</strong>, créneau en temps réel sous 48h, expert frigoriste certifié et <strong>attestation Cerfa obligatoire</strong> incluse.
           </p>
           <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
             <Link href="/reservation-en-ligne/entretien-climatisation-preventive" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#48BB78', border: 'none', fontSize: '1rem', padding: '0.85rem 1.5rem' }}>
@@ -651,7 +651,7 @@ export default function ReservationClient() {
               {
                 icon: <ShieldCheck size={40} color="var(--primary-blue)" />,
                 title: "Conformité & Attestation Cerfa",
-                text: "Attestation d'entretien périodique obligatoire (Décret n° 2020-912) remise immédiatement après intervention. Artisan frigoriste certifié RGE QualiPAC & Décennale."
+                text: "Attestation d'entretien périodique obligatoire (Décret n° 2020-912) remise immédiatement après intervention. Expert frigoriste certifié, Expert Vérifié Gainable.fr & Décennale."
               }
             ].map((item, idx) => (
               <div key={idx} style={{
@@ -736,7 +736,7 @@ export default function ReservationClient() {
                 Daikin • Mitsubishi Electric • Toshiba • Atlantic • Heiwa (Éco Expert) • Fujitsu • Hitachi • Samsung • LG • Panasonic • Airzone • Delta Dore
               </p>
               <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.25rem 0', display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.9rem', color: '#334155' }}>
-                <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Check size={16} color="#48BB78" /> Qualification RGE QualiPAC &amp; Expert Vérifié Gainable.fr</li>
+                <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Check size={16} color="#48BB78" /> Expert Certifié &amp; Expert Vérifié Gainable.fr</li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Check size={16} color="#48BB78" /> Attestation de capacité manipulation des fluides frigorigènes</li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Check size={16} color="#48BB78" /> Attestation légale d&apos;entretien Cerfa (Décret n° 2020-912)</li>
               </ul>

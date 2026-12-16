@@ -3,7 +3,7 @@
 ## 1. Identité de l'Entreprise & Contexte Métier
 
 - **Raison sociale** : **Air G Énergie SARL** (SIREN `909 266 256` / SIRET `90926625600017` / TVA `FR88909266256`)
-- **Gérant** : Maroan Gharib — Artisan frigoriste certifié RGE QualiPAC, Attestation de capacité manipulation des fluides frigorigènes, Garantie Décennale
+- **Gérant** : Maroan Gharib — Expert frigoriste certifié, Expert Vérifié Gainable.fr (`https://www.gainable.fr/pro/climatisation-pompe-a-chaleur-miramas-air-g-energie-8907`), Attestation de capacité manipulation des fluides frigorigènes, Garantie Décennale *(non RGE — ne jamais mentionner RGE / QualiPAC)*
 - **Siège & Point central d'intervention** : Lotissement Les Bastides de Bauquières, 3 rue du Pourra, **13140 Miramas** (Bouches-du-Rhône — 13)
 - **Rayon d'intervention réel** :
   - **50 à 70 km** autour de Miramas pour l'entretien et la maintenance (Miramas, Salon-de-Provence, Saint-Chamas, Istres, Martigues, Aix-en-Provence, Marseille, Arles, Vitrolles, Marignane, Fos-sur-Mer, Carry-le-Rouet, Sausset-les-Pins, Aubagne, Gardanne, Pélissanne, Lambesc, Saint-Rémy-de-Provence, Alpilles).
