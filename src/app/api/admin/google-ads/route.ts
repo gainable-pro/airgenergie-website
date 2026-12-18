@@ -265,7 +265,26 @@ function buildCampaignProposalConfig(params: {
   };
 }
 
-async function getGoogleAdsAccessContext(db: Parameters<typeof logAdminAudit>[0]) {
+interface GoogleAdsAuthContext {
+  accessToken: string;
+  customerId: string;
+  projectId: string;
+}
+
+function extractCampaignNumericId(rawCampaignId: string | null | undefined, fallback = '24616223923'): string {
+  const raw = String(rawCampaignId || '').trim();
+  if (!raw) return fallback;
+  const lastSegment = raw.includes('/') ? raw.split('/').pop() || '' : raw;
+  const digits = lastSegment.replace(/[^0-9]/g, '');
+  return digits || fallback;
+}
+
+async function getGoogleAdsAccessDiagnostics(db: Parameters<typeof logAdminAudit>[0]): Promise<{
+  auth: GoogleAdsAuthContext | null;
+  tokenExpired: boolean;
+  missingCredentials: boolean;
+  errorDetail?: string;
+}> {
   const [{ data: oauth }, { data: settings }] = await Promise.all([
     db.from('am_oauth_connections').select('*').eq('provider', 'google_ads').maybeSingle(),
     db.from('am_settings').select('*').eq('id', 1).single(),
@@ -287,7 +306,7 @@ async function getGoogleAdsAccessContext(db: Parameters<typeof logAdminAudit>[0]
     : (process.env.GOOGLE_ADS_REFRESH_TOKEN || '').trim();
 
   if (!customerId || !clientId || !clientSecret || !refreshToken) {
-    return null;
+    return { auth: null, tokenExpired: false, missingCredentials: true };
   }
 
   const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -301,14 +320,187 @@ async function getGoogleAdsAccessContext(db: Parameters<typeof logAdminAudit>[0]
     }),
   });
 
-  if (!tokenRes.ok) return null;
+  if (!tokenRes.ok) {
+    let errMsg = `HTTP ${tokenRes.status}`;
+    let isInvalidGrant = tokenRes.status === 400 || tokenRes.status === 401;
+    try {
+      const errJson = await tokenRes.json();
+      if (errJson?.error === 'invalid_grant') isInvalidGrant = true;
+      errMsg = errJson?.error_description || errJson?.error || errMsg;
+    } catch {
+      // ignore parse failure
+    }
+    return {
+      auth: null,
+      tokenExpired: isInvalidGrant,
+      missingCredentials: false,
+      errorDetail: errMsg,
+    };
+  }
+
   const tokenJson = await tokenRes.json();
-  if (!tokenJson.access_token) return null;
+  if (!tokenJson.access_token) {
+    return { auth: null, tokenExpired: true, missingCredentials: false, errorDetail: 'access_token manquant' };
+  }
 
   return {
-    accessToken: tokenJson.access_token as string,
-    customerId,
-    projectId,
+    auth: {
+      accessToken: tokenJson.access_token as string,
+      customerId,
+      projectId,
+    },
+    tokenExpired: false,
+    missingCredentials: false,
+  };
+}
+
+async function getGoogleAdsAccessContext(db: Parameters<typeof logAdminAudit>[0]): Promise<GoogleAdsAuthContext | null> {
+  const diag = await getGoogleAdsAccessDiagnostics(db);
+  return diag.auth;
+}
+
+interface LiveSearchTermRow {
+  searchTerm: string;
+  status: string;
+  campaignName: string;
+  impressions: number;
+  clicks: number;
+  costEur: number;
+  conversions: number;
+}
+
+async function fetchLiveSearchTerms(adsAuth: GoogleAdsAuthContext): Promise<LiveSearchTermRow[]> {
+  const todayParis = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  try {
+    const res = await fetch(
+      `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${adsAuth.accessToken}`,
+          'Content-Type': 'application/json',
+          'x-goog-user-project': adsAuth.projectId,
+        },
+        body: JSON.stringify({
+          query: `
+            SELECT
+              search_term_view.search_term,
+              search_term_view.status,
+              campaign.name,
+              metrics.impressions,
+              metrics.clicks,
+              metrics.cost_micros,
+              metrics.conversions
+            FROM search_term_view
+            WHERE campaign.advertising_channel_type = 'SEARCH'
+              AND segments.date BETWEEN '${thirtyDaysAgo}' AND '${todayParis}'
+            ORDER BY metrics.cost_micros DESC
+            LIMIT 30
+          `,
+        }),
+      }
+    );
+    if (!res.ok) return [];
+    const json = await res.json();
+    return (json.results || []).map(
+      (r: {
+        searchTermView?: { searchTerm?: string; status?: string };
+        campaign?: { name?: string };
+        metrics?: { impressions?: number; clicks?: number; costMicros?: number; conversions?: number };
+      }) => ({
+        searchTerm: String(r.searchTermView?.searchTerm || ''),
+        status: String(r.searchTermView?.status || 'NONE'),
+        campaignName: String(r.campaign?.name || ''),
+        impressions: Number(r.metrics?.impressions || 0),
+        clicks: Number(r.metrics?.clicks || 0),
+        costEur: Math.round((Number(r.metrics?.costMicros || 0) / 1e6) * 100) / 100,
+        conversions: Number(r.metrics?.conversions || 0),
+      })
+    );
+  } catch {
+    return [];
+  }
+}
+
+async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[0]) {
+  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 86400000).toISOString();
+  const [funnelRes, bookingsRes] = await Promise.all([
+    db
+      .from('am_funnel_events')
+      .select('visitor_id, step_name, page_path, gclid, utm_medium, acquisition_channel, device_type, consent_granted, created_at')
+      .gte('created_at', thirtyDaysAgoIso)
+      .or('gclid.not.is.null,utm_medium.eq.cpc,acquisition_channel.eq.google_ads')
+      .order('created_at', { ascending: false })
+      .limit(1500),
+    db
+      .from('am_bookings')
+      .select(
+        'id, client_name, client_city, client_postal_code, client_phone, service_id, service_name, composition, amount_quoted_ttc, amount_paid_ttc, payment_status, scheduled_date, time_slot, landing_page, gclid, acquisition_channel, booked_at'
+      )
+      .gte('booked_at', thirtyDaysAgoIso)
+      .or('gclid.not.is.null,acquisition_channel.eq.google_ads')
+      .order('booked_at', { ascending: false }),
+  ]);
+
+  const events = funnelRes.data || [];
+  const allVisitors = new Set<string>();
+  const gclidVisitors = new Set<string>();
+  const phoneClickVisitors = new Set<string>();
+  const slotVisitors = new Set<string>();
+  const mobileVisitors = new Set<string>();
+  let latestVisitAt: string | null = null;
+  let oldUrlVisits = 0;
+  let newUrlVisits = 0;
+
+  for (const ev of events) {
+    const vid = String(ev.visitor_id || '');
+    if (!vid) continue;
+    allVisitors.add(vid);
+    if (!latestVisitAt) latestVisitAt = ev.created_at;
+    if (ev.gclid) gclidVisitors.add(vid);
+    if (ev.device_type === 'mobile') mobileVisitors.add(vid);
+    if (ev.step_name === 'click_phone') phoneClickVisitors.add(vid);
+    if (ev.step_name === 'select_slot') slotVisitors.add(vid);
+    if (ev.step_name === 'view_service') {
+      if (ev.page_path === '/reservation-en-ligne/preventive') oldUrlVisits++;
+      if (ev.page_path === '/reservation-en-ligne/entretien-climatisation-preventive') newUrlVisits++;
+    }
+  }
+
+  const bookings = bookingsRes.data || [];
+  const paidBookings = bookings.filter((b) => b.payment_status === 'paid');
+  const pendingCheckouts = bookings
+    .filter((b) => b.payment_status === 'checkout_started' || b.payment_status === 'expired')
+    .map((b) => ({
+      id: b.id,
+      clientName: b.client_name,
+      clientCity: b.client_city,
+      clientPostalCode: b.client_postal_code,
+      hasPhone: Boolean(b.client_phone && String(b.client_phone).trim().length > 0),
+      clientPhone: b.client_phone || null,
+      serviceName: b.service_name,
+      composition: b.composition,
+      amountQuotedTtc: Number(b.amount_quoted_ttc || 0),
+      paymentStatus: b.payment_status,
+      scheduledDate: b.scheduled_date,
+      timeSlot: b.time_slot,
+      bookedAt: b.booked_at,
+    }));
+
+  return {
+    uniqueVisitors: allVisitors.size,
+    mobilePct: allVisitors.size > 0 ? Math.round((mobileVisitors.size / allVisitors.size) * 1000) / 10 : 0,
+    gclidConsentPct: allVisitors.size > 0 ? Math.round((gclidVisitors.size / allVisitors.size) * 1000) / 10 : 0,
+    phoneClicks: phoneClickVisitors.size,
+    slotSelections: slotVisitors.size,
+    pendingCheckoutsCount: pendingCheckouts.length,
+    pendingCheckouts,
+    paidBookingsCount: paidBookings.length,
+    paidRevenueTtc: Math.round(paidBookings.reduce((acc, b) => acc + Number(b.amount_paid_ttc || 0), 0) * 100) / 100,
+    latestVisitAt,
+    oldUrlVisits,
+    newUrlVisits,
   };
 }
 
@@ -505,21 +697,34 @@ export async function GET() {
     .eq('provider', 'google_ads')
     .maybeSingle();
 
+  let tokenExpired = false;
+  let lastSyncError: string | null = null;
+  let liveSearchTerms: LiveSearchTermRow[] = [];
+
   if (oauthCheck?.status === 'connected') {
     const lastSyncTs = oauthCheck.last_synced_at ? new Date(oauthCheck.last_synced_at).getTime() : 0;
-    if (Date.now() - lastSyncTs >= AUTO_SYNC_INTERVAL_MS) {
-      try {
-        const adsAuth = await getGoogleAdsAccessContext(ctx.db);
-        if (adsAuth) {
-          await syncGoogleAdsMetricsNow(ctx.db, adsAuth);
+    try {
+      const diag = await getGoogleAdsAccessDiagnostics(ctx.db);
+      if (diag.tokenExpired) {
+        tokenExpired = true;
+        lastSyncError =
+          diag.errorDetail ||
+          'Jeton OAuth Google Ads expiré (expiration automatique de 7 jours si Google Cloud est en mode Test).';
+      } else if (diag.auth) {
+        if (Date.now() - lastSyncTs >= AUTO_SYNC_INTERVAL_MS) {
+          const syncRes = await syncGoogleAdsMetricsNow(ctx.db, diag.auth);
+          if (!syncRes.ok && syncRes.error) {
+            lastSyncError = syncRes.error;
+          }
         }
-      } catch {
-        // Non bloquant : on renvoie les dernières métriques en cache si Google Ads est temporairement indisponible
+        liveSearchTerms = await fetchLiveSearchTerms(diag.auth);
       }
+    } catch (e) {
+      lastSyncError = e instanceof Error ? e.message : 'Erreur temporaire de connexion Google Ads';
     }
   }
 
-  const [settingsRes, costsRes, metricsRes, proposalsRes, oauthRes] = await Promise.all([
+  const [settingsRes, costsRes, metricsRes, proposalsRes, oauthRes, adsSiteStats] = await Promise.all([
     ctx.db.from('am_settings').select('*').eq('id', 1).single(),
     ctx.db.from('am_service_costs').select('*').gt('catalog_price_ttc', 0).order('seasonality_jan_apr_score', { ascending: false }),
     ctx.db.from('am_ads_metrics_daily').select('*').order('metric_date', { ascending: false }).limit(200),
@@ -529,11 +734,16 @@ export async function GET() {
       .select('provider, account_identifier, google_project_id, oauth_client_id, conversion_action_id, status, last_synced_at')
       .eq('provider', 'google_ads')
       .maybeSingle(),
+    fetchFirstPartyAdsSiteStats(ctx.db),
   ]);
 
   const metrics = metricsRes.data || [];
   const totalSpentEur = Math.round(metrics.reduce((a, m) => a + Number(m.cost_eur || 0), 0) * 100) / 100;
   const unprofitableAlerts = metrics.filter((m) => Number(m.cost_eur) >= 35 && Number(m.conversions) === 0);
+  const finalLastSynced = oauthRes.data?.last_synced_at || null;
+  const staleSyncHours = finalLastSynced
+    ? Math.round(((Date.now() - new Date(finalLastSynced).getTime()) / 3600000) * 10) / 10
+    : null;
 
   const res = NextResponse.json({
     settings: settingsRes.data,
@@ -542,6 +752,14 @@ export async function GET() {
     totalSpentEur,
     unprofitableAlerts,
     proposals: proposalsRes.data || [],
+    searchTerms: liveSearchTerms,
+    adsSiteStats,
+    syncHealth: {
+      tokenExpired,
+      staleSyncHours,
+      lastSyncError,
+      canOneClickReconnect: Boolean(oauthRes.data?.oauth_client_id),
+    },
     oauthConnection: oauthRes.data || {
       provider: 'google_ads',
       google_project_id: 'airgenergie-calendar',
@@ -613,13 +831,14 @@ export async function POST(request: NextRequest) {
 
   // 2. Synchronisation GAQL en direct des campagnes existantes sur le compte Google Ads (inclut AUJOURD'HUI)
   if (body.action === 'sync_live_campaigns') {
-    const adsAuth = await getGoogleAdsAccessContext(ctx.db);
-    if (!adsAuth) {
-      return NextResponse.json(
-        { error: 'Compte Google Ads non connecté. Renseignez vos identifiants OAuth ci-dessus puis cliquez sur "Autoriser avec Google".' },
-        { status: 400 }
-      );
+    const diag = await getGoogleAdsAccessDiagnostics(ctx.db);
+    if (!diag.auth) {
+      const reason = diag.tokenExpired
+        ? 'Session OAuth Google Ads expirée (limite de 7 jours si votre écran OAuth Google Cloud est en mode "Testing"). Passez-le "En production" puis cliquez sur "Reconnecter Google Ads en 1 clic".'
+        : 'Compte Google Ads non connecté. Renseignez vos identifiants OAuth ci-dessus puis cliquez sur "Autoriser avec Google".';
+      return NextResponse.json({ error: reason, tokenExpired: diag.tokenExpired }, { status: 400 });
     }
+    const adsAuth = diag.auth;
 
     const syncRes = await syncGoogleAdsMetricsNow(ctx.db, adsAuth);
     if (!syncRes.ok) {
@@ -1587,7 +1806,7 @@ export async function POST(request: NextRequest) {
       .limit(1)
       .maybeSingle();
 
-    const campaignId = (latestProp?.google_ads_campaign_id || '24616223923').replace(/[^0-9]/g, '');
+    const campaignId = extractCampaignNumericId(latestProp?.google_ads_campaign_id, '24616223923');
 
     const report = {
       updatedAds: 0,
@@ -1730,6 +1949,118 @@ export async function POST(request: NextRequest) {
 
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'UPDATE_LANDING_URLS', 'am_ads_proposals', campaignId, report);
     return applyRefreshedAdminCookies(NextResponse.json({ ok: true, report }), ctx);
+  }
+
+  // ---------------------------------------------------------------------------
+  // ACTION 11: Nettoyer les anciennes actions de conversion parasites (passer en SECONDARY)
+  // pour ne garder QUE "Réservation payée Stripe — Air G Énergie" en PRIMARY
+  // ---------------------------------------------------------------------------
+  if (body.action === 'clean_primary_conversions') {
+    const diag = await getGoogleAdsAccessDiagnostics(ctx.db);
+    if (!diag.auth) {
+      return NextResponse.json(
+        { error: 'Session OAuth Google Ads expirée ou non connectée. Reconnectez d’abord Google Ads en 1 clic.' },
+        { status: 400 }
+      );
+    }
+    const adsAuth = diag.auth;
+    const headers = {
+      Authorization: `Bearer ${adsAuth.accessToken}`,
+      'Content-Type': 'application/json',
+      'x-goog-user-project': adsAuth.projectId,
+    };
+
+    const { data: oauthRow } = await ctx.db
+      .from('am_oauth_connections')
+      .select('conversion_action_id')
+      .eq('provider', 'google_ads')
+      .maybeSingle();
+
+    const stripeConvId = String(oauthRow?.conversion_action_id || '7935252189').trim();
+    const listRes = await fetch(
+      `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: `
+            SELECT
+              conversion_action.resource_name,
+              conversion_action.id,
+              conversion_action.name,
+              conversion_action.type,
+              conversion_action.status,
+              conversion_action.primary_for_goal
+            FROM conversion_action
+            WHERE conversion_action.status != 'REMOVED'
+          `,
+        }),
+      }
+    );
+
+    if (!listRes.ok) {
+      return NextResponse.json(
+        { error: `Impossible de lire les conversions : ${extractGoogleAdsError(await listRes.text())}` },
+        { status: 400 }
+      );
+    }
+
+    const listJson = await listRes.json();
+    const demotedNames: string[] = [];
+    const warnings: string[] = [];
+
+    for (const item of listJson.results || []) {
+      const ca = item.conversionAction;
+      if (!ca?.resourceName) continue;
+      const id = String(ca.id || '');
+      const name = String(ca.name || '');
+      const isStripeGoal = id === stripeConvId || name.toLowerCase().includes('stripe');
+
+      if (!isStripeGoal && ca.primaryForGoal) {
+        const mutRes = await fetch(
+          `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/conversionActions:mutate`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              operations: [
+                {
+                  update: {
+                    resourceName: ca.resourceName,
+                    primaryForGoal: false,
+                  },
+                  updateMask: 'primary_for_goal',
+                },
+              ],
+            }),
+          }
+        );
+        if (mutRes.ok) {
+          demotedNames.push(name);
+        } else {
+          // Certaines conversions système (LOCAL_SERVICES_ADS / GOOGLE_HOSTED) sont verrouillées par Google : on journalise sans bloquer
+          warnings.push(`${name} : ${extractGoogleAdsError(await mutRes.text())}`);
+        }
+      }
+    }
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'CLEAN_PRIMARY_CONVERSIONS', 'am_oauth_connections', 'google_ads', {
+      keptPrimaryConversionId: stripeConvId,
+      demotedCount: demotedNames.length,
+      demotedNames,
+      warnings,
+    });
+
+    return applyRefreshedAdminCookies(
+      NextResponse.json({
+        ok: true,
+        keptPrimaryConversionId: stripeConvId,
+        demotedCount: demotedNames.length,
+        demotedNames,
+        warnings,
+      }),
+      ctx
+    );
   }
 
   return NextResponse.json({ error: 'Action invalide' }, { status: 400 });

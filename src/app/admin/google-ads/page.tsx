@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   Megaphone,
@@ -64,6 +64,54 @@ interface AdsMetricRow {
   synced_at?: string | null;
 }
 
+interface SearchTermRow {
+  searchTerm: string;
+  status: string;
+  campaignName: string;
+  impressions: number;
+  clicks: number;
+  costEur: number;
+  conversions: number;
+}
+
+interface PendingAdsCheckout {
+  id: string;
+  clientName: string;
+  clientCity: string | null;
+  clientPostalCode: string | null;
+  hasPhone: boolean;
+  clientPhone: string | null;
+  serviceName: string;
+  composition: string | null;
+  amountQuotedTtc: number;
+  paymentStatus: string;
+  scheduledDate: string | null;
+  timeSlot: string | null;
+  bookedAt: string;
+}
+
+interface AdsSiteStats {
+  uniqueVisitors: number;
+  mobilePct: number;
+  gclidConsentPct: number;
+  phoneClicks: number;
+  slotSelections: number;
+  pendingCheckoutsCount: number;
+  pendingCheckouts: PendingAdsCheckout[];
+  paidBookingsCount: number;
+  paidRevenueTtc: number;
+  latestVisitAt: string | null;
+  oldUrlVisits: number;
+  newUrlVisits: number;
+}
+
+interface SyncHealthState {
+  tokenExpired: boolean;
+  staleSyncHours: number | null;
+  lastSyncError: string | null;
+  canOneClickReconnect: boolean;
+}
+
 const STATUS_BADGES_FR: Record<string, { label: string; bg: string; color: string; border: string }> = {
   PENDING_MANUAL_VALIDATION: {
     label: '⏳ Brouillon interne — À valider par vous',
@@ -96,9 +144,18 @@ function GoogleAdsContent() {
   const [services, setServices] = useState<EligibleService[]>([]);
   const [proposals, setProposals] = useState<ProposalRow[]>([]);
   const [metrics, setMetrics] = useState<AdsMetricRow[]>([]);
+  const [searchTerms, setSearchTerms] = useState<SearchTermRow[]>([]);
+  const [adsSiteStats, setAdsSiteStats] = useState<AdsSiteStats | null>(null);
+  const [syncHealth, setSyncHealth] = useState<SyncHealthState>({
+    tokenExpired: false,
+    staleSyncHours: null,
+    lastSyncError: null,
+    canOneClickReconnect: false,
+  });
   const [totalSpent, setTotalSpent] = useState<number>(0);
   const [killSwitch, setKillSwitch] = useState<boolean>(false);
   const [updatingUrls, setUpdatingUrls] = useState<boolean>(false);
+  const [cleaningConversions, setCleaningConversions] = useState<boolean>(false);
   const [globalCap, setGlobalCap] = useState<number>(2000);
   const [dailyCap, setDailyCap] = useState<number>(25);
   const [oauth, setOauth] = useState<OAuthState>({ status: 'disconnected', google_project_id: 'airgenergie-calendar' });
@@ -118,20 +175,33 @@ function GoogleAdsContent() {
   const [radiusKm, setRadiusKm] = useState<number>(45);
   const [dailyBudget, setDailyBudget] = useState<number>(16);
   const [maxCpc, setMaxCpc] = useState<number>(2.0);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(() => {
+    if (searchParams.get('oauth') === 'connected') {
+      return '✅ Compte Google Ads reconnecté avec succès via OAuth 2.0 ! Synchronisation automatique lancée.';
+    }
+    if (searchParams.get('oauth_error')) {
+      return `⚠️ Connexion OAuth interrompue : ${searchParams.get('oauth_error')}`;
+    }
+    return null;
+  });
 
   const redirectUri =
     typeof window !== 'undefined'
       ? `${window.location.origin}/api/admin/oauth/google/callback`
       : 'https://www.airgenergie.fr/api/admin/oauth/google/callback';
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const res = await fetch('/api/admin/google-ads');
     if (res.ok) {
       const json = await res.json();
       setServices(json.eligibleServices || []);
       setProposals(json.proposals || []);
       setMetrics(json.metrics || []);
+      setSearchTerms(json.searchTerms || []);
+      setAdsSiteStats(json.adsSiteStats || null);
+      if (json.syncHealth) {
+        setSyncHealth(json.syncHealth);
+      }
       setTotalSpent(json.totalSpentEur || 0);
       setKillSwitch(Boolean(json.settings?.ads_kill_switch));
       setGlobalCap(Number(json.settings?.ads_global_budget_cap_eur || 2000));
@@ -143,21 +213,21 @@ function GoogleAdsContent() {
         setClientIdInput(json.oauthConnection.oauth_client_id || '');
       }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    load();
-    if (searchParams.get('oauth') === 'connected') {
-      setMsg('✅ Compte Google Ads connecté avec succès via OAuth 2.0 ! Vous pouvez maintenant envoyer vos campagnes en pause en 1 clic.');
-    } else if (searchParams.get('oauth_error')) {
-      setMsg(`⚠️ Connexion OAuth interrompue : ${searchParams.get('oauth_error')}`);
-    }
+    const initTimer = setTimeout(() => {
+      void load();
+    }, 0);
     // Rafraîchissement automatique toutes les 15 minutes (0 token IA, 0 €)
     const timer = setInterval(() => {
-      load();
+      void load();
     }, 15 * 60 * 1000);
-    return () => clearInterval(timer);
-  }, [searchParams]);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(timer);
+    };
+  }, [load]);
 
   const handleSaveAndAuthorizeOAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -221,6 +291,26 @@ function GoogleAdsContent() {
     const warnText = r.warnings?.length ? ` (Alertes : ${r.warnings.join(' • ')})` : '';
     setMsg(
       `✅ URLs Google Ads mises à jour vers /reservation-en-ligne/entretien-climatisation-preventive : ${r.updatedAds || 0} annonce(s) RSA + ${r.updatedSitelinks || 0} lien(s) annexe(s).${warnText}`
+    );
+    load();
+  };
+
+  const handleCleanPrimaryConversions = async () => {
+    setCleaningConversions(true);
+    setMsg(null);
+    const res = await fetch('/api/admin/google-ads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'clean_primary_conversions' }),
+    });
+    const json = await res.json();
+    setCleaningConversions(false);
+    if (!res.ok) {
+      setMsg(`❌ ${json.error || 'Erreur nettoyage conversions Google Ads'}`);
+      return;
+    }
+    setMsg(
+      `✅ Objectif de conversion nettoyé : ${json.demotedCount || 0} ancienne(s) conversion(s) parasite(s) basculée(s) en Secondaire. Seule la Réservation payée Stripe (ID ${json.keptPrimaryConversionId}) pilote l’optimisation.`
     );
     load();
   };
@@ -397,7 +487,10 @@ function GoogleAdsContent() {
   };
 
   const isConnected = oauth.status === 'connected';
-  const needsUrlMigration = proposals.some((p) => (p.target_url || '').includes('/reservation-en-ligne/preventive'));
+  const isSyncBroken = isConnected && (syncHealth.tokenExpired || (syncHealth.staleSyncHours !== null && syncHealth.staleSyncHours > 24));
+  const needsUrlMigration =
+    proposals.some((p) => (p.target_url || '').includes('/reservation-en-ligne/preventive')) ||
+    (adsSiteStats !== null && adsSiteStats.oldUrlVisits > 0);
 
   return (
     <div>
@@ -418,9 +511,13 @@ function GoogleAdsContent() {
             style={{
               padding: '0.6rem 1rem',
               borderRadius: '0.6rem',
-              border: isConnected ? '1px solid #A7F3D0' : '1.5px solid #0091DA',
-              background: isConnected ? '#ECFDF5' : '#0091DA',
-              color: isConnected ? '#065F46' : '#FFF',
+              border: isSyncBroken
+                ? '1.5px solid #F59E0B'
+                : isConnected
+                  ? '1px solid #A7F3D0'
+                  : '1.5px solid #0091DA',
+              background: isSyncBroken ? '#FFFBEB' : isConnected ? '#ECFDF5' : '#0091DA',
+              color: isSyncBroken ? '#92400E' : isConnected ? '#065F46' : '#FFF',
               fontWeight: 800,
               fontSize: '0.83rem',
               cursor: 'pointer',
@@ -430,9 +527,11 @@ function GoogleAdsContent() {
             }}
           >
             <Link2 size={16} />
-            {isConnected
-              ? `🟢 Google Ads Connecté (${oauth.account_identifier})`
-              : '🔌 Connecter mon compte Google Ads (OAuth 2.0)'}
+            {isSyncBroken
+              ? `🟠 Session OAuth Expirée (${oauth.account_identifier})`
+              : isConnected
+                ? `🟢 Google Ads Connecté (${oauth.account_identifier})`
+                : '🔌 Connecter mon compte Google Ads (OAuth 2.0)'}
           </button>
 
           {isConnected && (
@@ -481,6 +580,29 @@ function GoogleAdsContent() {
             </button>
           )}
 
+          {isConnected && !isSyncBroken && (
+            <button
+              type="button"
+              onClick={handleCleanPrimaryConversions}
+              disabled={cleaningConversions}
+              style={{
+                padding: '0.6rem 1rem',
+                borderRadius: '0.6rem',
+                border: '1px solid #CBD5E1',
+                background: '#F8FAFC',
+                color: '#334155',
+                fontWeight: 700,
+                fontSize: '0.83rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              🎯 {cleaningConversions ? 'Nettoyage...' : 'Isoler Conversion Stripe'}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={toggleKillSwitch}
@@ -503,6 +625,55 @@ function GoogleAdsContent() {
           </button>
         </div>
       </div>
+
+      {/* ALERTE D'EXPIRATION DU TOKEN OAUTH (7 JOURS MODE TEST GOOGLE CLOUD) + RECONNEXION 1 CLIC */}
+      {isSyncBroken && (
+        <div
+          style={{
+            background: '#FFFBEB',
+            border: '2px solid #F59E0B',
+            borderRadius: '0.95rem',
+            padding: '1.1rem 1.25rem',
+            marginBottom: '1.35rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.9rem',
+          }}
+        >
+          <div style={{ flex: '1 1 380px' }}>
+            <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#92400E', marginBottom: '0.25rem' }}>
+              ⚠️ Synchronisation Google Ads interrompue ({syncHealth.staleSyncHours ? `depuis ${Math.round(syncHealth.staleSyncHours / 24)} jour(s)` : 'jeton expiré'})
+            </div>
+            <div style={{ fontSize: '0.82rem', color: '#78350F', lineHeight: 1.45 }}>
+              Le jeton OAuth expire au bout de 7 jours lorsque l’écran de consentement Google Cloud (<strong>{oauth.google_project_id || 'airgenergie-calendar'}</strong>) est en mode <em>Testing</em>.
+              Passez-le sur <strong>« En production (Publish App) »</strong> dans Google Cloud Console, puis cliquez sur le bouton ci-contre (aucune clé à ressaisir).
+            </div>
+          </div>
+          {syncHealth.canOneClickReconnect && (
+            <button
+              type="button"
+              onClick={() => {
+                window.location.href = '/api/admin/oauth/google/start?provider=google_ads';
+              }}
+              style={{
+                padding: '0.68rem 1.15rem',
+                borderRadius: '0.6rem',
+                border: 'none',
+                background: '#D97706',
+                color: '#FFFFFF',
+                fontWeight: 800,
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              🔄 Reconnecter Google Ads en 1 clic →
+            </button>
+          )}
+        </div>
+      )}
 
       {/* PANNEAU DE CONNEXION OAUTH 2.0 OFFICIEL GOOGLE ADS */}
       {(showOAuthSetup || !isConnected) && (
@@ -739,6 +910,127 @@ function GoogleAdsContent() {
               ) : (
                 <div style={{ fontSize: '0.82rem', color: '#64748B', background: '#F8FAFC', borderRadius: '0.6rem', padding: '0.75rem 1rem' }}>
                   Cliquez sur <strong>« Synchroniser Google Ads »</strong> en haut pour afficher votre campagne en direct (statut réel, impressions, clics, coût et conversions Stripe).
+                </div>
+              )}
+
+              {/* TÉLÉMÉTRIE FIRST-PARTY SITE AIRGENERGIE.FR (CONTINUE MÊME SI OAUTH EXPIRÉ) */}
+              {adsSiteStats && (
+                <div style={{ marginTop: '1.25rem', paddingTop: '1.15rem', borderTop: '1px solid #E2E8F0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0F172A' }}>
+                      📞 Parcours Réel sur airgenergie.fr (Télémétrie First-Party — 30j)
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                      {adsSiteStats.mobilePct}% mobile • {adsSiteStats.gclidConsentPct}% avec gclid accepté
+                      {adsSiteStats.latestVisitAt ? ` • Dernier clic Ads reçu : ${new Date(adsSiteStats.latestVisitAt).toLocaleString('fr-FR')}` : ''}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '0.6rem', marginBottom: '0.9rem' }}>
+                    <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.6rem 0.7rem' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Visiteurs Ads site</div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0F172A', marginTop: '0.15rem' }}>{adsSiteStats.uniqueVisitors}</div>
+                    </div>
+                    <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.6rem 0.7rem' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Clics Téléphone</div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0091DA', marginTop: '0.15rem' }}>{adsSiteStats.phoneClicks}</div>
+                    </div>
+                    <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.6rem 0.7rem' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Créneaux choisis</div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0F172A', marginTop: '0.15rem' }}>{adsSiteStats.slotSelections}</div>
+                    </div>
+                    <div style={{ background: adsSiteStats.pendingCheckoutsCount > 0 ? '#FFFBEB' : '#F8FAFC', border: adsSiteStats.pendingCheckoutsCount > 0 ? '1px solid #FCD34D' : '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.6rem 0.7rem' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#92400E' }}>Paniers non payés</div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#D97706', marginTop: '0.15rem' }}>{adsSiteStats.pendingCheckoutsCount}</div>
+                    </div>
+                    <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '0.7rem', padding: '0.6rem 0.7rem' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#065F46' }}>Payés via Ads</div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#059669', marginTop: '0.15rem' }}>
+                        {adsSiteStats.paidBookingsCount} ({adsSiteStats.paidRevenueTtc.toFixed(0)} €)
+                      </div>
+                    </div>
+                  </div>
+
+                  {adsSiteStats.pendingCheckouts.length > 0 && (
+                    <div style={{ background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: '0.75rem', padding: '0.85rem 1rem' }}>
+                      <div style={{ fontWeight: 800, fontSize: '0.83rem', color: '#92400E', marginBottom: '0.45rem' }}>
+                        🔥 Prospect(s) chaud(s) Google Ads arrêté(s) à l’étape CB Stripe (à relancer par téléphone) :
+                      </div>
+                      {adsSiteStats.pendingCheckouts.map((pc) => (
+                        <div
+                          key={pc.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: '0.5rem',
+                            fontSize: '0.8rem',
+                            color: '#78350F',
+                            padding: '0.35rem 0',
+                          }}
+                        >
+                          <div>
+                            <strong>{pc.clientName}</strong> ({pc.clientPostalCode} {pc.clientCity}) —{' '}
+                            <strong>{pc.amountQuotedTtc.toFixed(2)} € TTC</strong> • {pc.serviceName}
+                            {pc.composition ? ` (${pc.composition})` : ''}
+                            {pc.scheduledDate ? ` • Créneau demandé : ${pc.scheduledDate} (${pc.timeSlot || ''})` : ''}
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                            {pc.clientPhone && (
+                              <a
+                                href={`tel:${pc.clientPhone}`}
+                                style={{
+                                  padding: '0.28rem 0.65rem',
+                                  borderRadius: '0.45rem',
+                                  background: '#059669',
+                                  color: '#FFF',
+                                  fontWeight: 800,
+                                  fontSize: '0.76rem',
+                                  textDecoration: 'none',
+                                }}
+                              >
+                                📞 Appeler {pc.clientPhone}
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TERMES DE RECHERCHE RÉELS GOOGLE ADS */}
+              {searchTerms.length > 0 && (
+                <div style={{ marginTop: '1.25rem', paddingTop: '1.15rem', borderTop: '1px solid #E2E8F0' }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0F172A', marginBottom: '0.6rem' }}>
+                    🔍 Termes de recherche réels tapés sur Google (30 derniers jours)
+                  </div>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', minWidth: '500px', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#64748B' }}>
+                          <th style={{ padding: '0.45rem 0.4rem' }}>Requête tapée par l’internaute</th>
+                          <th style={{ padding: '0.45rem 0.4rem', textAlign: 'right' }}>Impr.</th>
+                          <th style={{ padding: '0.45rem 0.4rem', textAlign: 'right' }}>Clics</th>
+                          <th style={{ padding: '0.45rem 0.4rem', textAlign: 'right' }}>Coût</th>
+                          <th style={{ padding: '0.45rem 0.4rem', textAlign: 'right' }}>Conv.</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {searchTerms.slice(0, 15).map((st, i) => (
+                          <tr key={`${st.searchTerm}-${i}`} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                            <td style={{ padding: '0.45rem 0.4rem', fontWeight: 700, color: '#0F172A' }}>{st.searchTerm}</td>
+                            <td style={{ padding: '0.45rem 0.4rem', textAlign: 'right' }}>{st.impressions}</td>
+                            <td style={{ padding: '0.45rem 0.4rem', textAlign: 'right', fontWeight: 800, color: '#0091DA' }}>{st.clicks}</td>
+                            <td style={{ padding: '0.45rem 0.4rem', textAlign: 'right' }}>{st.costEur.toFixed(2)} €</td>
+                            <td style={{ padding: '0.45rem 0.4rem', textAlign: 'right', fontWeight: 800, color: '#059669' }}>{st.conversions}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </>

@@ -76,13 +76,15 @@ export async function GET(request: NextRequest) {
     const encryptedRefresh = encryptOAuthToken(tokenJson.refresh_token);
     await ctx.db.from('am_oauth_connections').upsert({
       provider,
+      account_identifier: oauthRow?.account_identifier || null,
+      conversion_action_id: oauthRow?.conversion_action_id || null,
       google_project_id: oauthRow?.google_project_id || 'airgenergie-calendar',
       oauth_client_id: clientId,
       encrypted_client_secret: oauthRow?.encrypted_client_secret || encryptOAuthToken(clientSecret),
       encrypted_refresh_token: encryptedRefresh,
       scopes: [tokenJson.scope || 'https://www.googleapis.com/auth/adwords'],
       status: 'connected',
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: null,
     });
 
     await logAdminAudit(
