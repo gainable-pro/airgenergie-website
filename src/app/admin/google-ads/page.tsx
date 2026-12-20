@@ -910,11 +910,41 @@ function GoogleAdsContent() {
         </div>
 
         {(() => {
-          const totalImpr = metrics.reduce((a, m) => a + Number(m.impressions || 0), 0);
-          const totalClicks = metrics.reduce((a, m) => a + Number(m.clicks || 0), 0);
-          const totalCost = metrics.reduce((a, m) => a + Number(m.cost_eur || 0), 0);
-          const totalConv = metrics.reduce((a, m) => a + Number(m.conversions || 0), 0);
-          const totalVal = metrics.reduce((a, m) => a + Number(m.conversion_value_eur || 0), 0);
+          // Réconciliation par date (Europe/Paris) des vraies réservations Stripe payées avec gclid
+          // afin que le tableau affiche immédiatement le CA réel sans attendre le délai Google Ads (3-6h),
+          // et sans jamais compter en double une fois que Google Ads remonte la conversion (Math.max).
+          const stripePaidByDate = new Map<string, { count: number; revenue: number }>();
+          for (const pb of adsSiteStats?.paidBookings || []) {
+            if (!pb.bookedAt) continue;
+            const parisDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(
+              new Date(pb.bookedAt)
+            );
+            const prev = stripePaidByDate.get(parisDate) || { count: 0, revenue: 0 };
+            stripePaidByDate.set(parisDate, {
+              count: prev.count + 1,
+              revenue: prev.revenue + Number(pb.amountPaidTtc || 0),
+            });
+          }
+
+          const reconciledMetrics = metrics.map((m) => {
+            const localPaid = stripePaidByDate.get(m.metric_date);
+            const apiConv = Number(m.conversions || 0);
+            const apiVal = Number(m.conversion_value_eur || 0);
+            return {
+              ...m,
+              effectiveConversions: localPaid ? Math.max(apiConv, localPaid.count) : apiConv,
+              effectiveValueEur: localPaid ? Math.max(apiVal, localPaid.revenue) : apiVal,
+              isReconciledFromStripe: Boolean(localPaid && apiConv < localPaid.count),
+            };
+          });
+
+          const totalImpr = reconciledMetrics.reduce((a, m) => a + Number(m.impressions || 0), 0);
+          const totalClicks = reconciledMetrics.reduce((a, m) => a + Number(m.clicks || 0), 0);
+          const totalCost = reconciledMetrics.reduce((a, m) => a + Number(m.cost_eur || 0), 0);
+          const apiTotalConv = reconciledMetrics.reduce((a, m) => a + m.effectiveConversions, 0);
+          const apiTotalVal = reconciledMetrics.reduce((a, m) => a + m.effectiveValueEur, 0);
+          const totalConv = Math.max(apiTotalConv, Number(adsSiteStats?.paidBookingsCount || 0));
+          const totalVal = Math.max(apiTotalVal, Number(adsSiteStats?.paidRevenueTtc || 0));
           const ctr = totalImpr > 0 ? ((totalClicks / totalImpr) * 100).toFixed(2) : '0.00';
           const avgCpc = totalClicks > 0 ? (totalCost / totalClicks).toFixed(2) : '0.00';
 
@@ -936,7 +966,7 @@ function GoogleAdsContent() {
                 ))}
               </div>
 
-              {metrics.length > 0 ? (
+              {reconciledMetrics.length > 0 ? (
                 <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', margin: '0 -0.25rem', padding: '0 0.25rem' }}>
                   <table style={{ width: '100%', minWidth: '580px', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
                     <thead>
@@ -952,8 +982,8 @@ function GoogleAdsContent() {
                       </tr>
                     </thead>
                     <tbody>
-                      {metrics.slice(0, 15).map((m, idx) => (
-                        <tr key={`${m.metric_date}-${m.campaign_id}-${idx}`} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                      {reconciledMetrics.slice(0, 15).map((m, idx) => (
+                        <tr key={`${m.metric_date}-${m.campaign_id}-${idx}`} style={{ borderBottom: '1px solid #F1F5F9', background: m.effectiveConversions > 0 ? '#F0FDF4' : undefined }}>
                           <td style={{ padding: '0.55rem 0.4rem', fontWeight: 600 }}>{m.metric_date}</td>
                           <td style={{ padding: '0.55rem 0.4rem', fontWeight: 700, color: '#0F172A' }}>{m.campaign_name}</td>
                           <td style={{ padding: '0.55rem 0.4rem' }}>
@@ -973,8 +1003,8 @@ function GoogleAdsContent() {
                           <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right' }}>{m.impressions}</td>
                           <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right', fontWeight: 800, color: '#0091DA' }}>{m.clicks}</td>
                           <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right' }}>{Number(m.cost_eur).toFixed(2)} €</td>
-                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right', fontWeight: 800, color: '#059669' }}>{m.conversions}</td>
-                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right' }}>{Number(m.conversion_value_eur).toFixed(0)} €</td>
+                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right', fontWeight: 800, color: '#059669' }}>{m.effectiveConversions}</td>
+                          <td style={{ padding: '0.55rem 0.4rem', textAlign: 'right', fontWeight: m.effectiveValueEur > 0 ? 800 : 400, color: m.effectiveValueEur > 0 ? '#059669' : undefined }}>{m.effectiveValueEur.toFixed(0)} €</td>
                         </tr>
                       ))}
                     </tbody>
