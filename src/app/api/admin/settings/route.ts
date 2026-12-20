@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { hasConfiguredResendKey } from '@/lib/email';
 import Stripe from 'stripe';
 import {
   applyRefreshedAdminCookies,
@@ -28,7 +29,7 @@ export async function GET() {
       stripeWebhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
       googleCalendarConfigured: Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL),
       progbatConfigured: Boolean(process.env.PROGBAT_API_TOKEN),
-      resendConfigured: Boolean(process.env.RESEND_API_KEY),
+      resendConfigured: await hasConfiguredResendKey(),
       openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
       googleCloudProjectConfigured: Boolean(process.env.GOOGLE_PROJECT_ID),
       googleOAuthClientConfigured: Boolean(process.env.GOOGLE_OAUTH_CLIENT_ID),

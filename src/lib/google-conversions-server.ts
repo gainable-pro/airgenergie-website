@@ -14,6 +14,15 @@ export interface ServerConversionEventInput {
   consentAdsGranted: boolean;
 }
 
+export interface ServerConversionResult {
+  sent: boolean;
+  mode: string;
+  transactionId: string;
+  requestId?: string | null;
+  missingScope?: boolean;
+  errorDetail?: string;
+}
+
 function sha256Normalized(value: string): string {
   return crypto.createHash('sha256').update(value.trim().toLowerCase(), 'utf8').digest('hex');
 }
@@ -25,11 +34,23 @@ function normalizePhoneE164(phone: string): string {
   return digits;
 }
 
-function formatGoogleAdsDateTime(iso: string): string {
-  // Format officiel Google Ads API : "yyyy-mm-dd hh:mm:ss+00:00"
+function formatRfc3339(iso: string): string {
   const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}+00:00`;
+  if (Number.isNaN(d.getTime())) return new Date().toISOString();
+  return d.toISOString();
+}
+
+function getServerSupabaseRpcClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const secret = getDerivedServerIngestSecret();
+  if (!url || !anonKey || !secret) return null;
+  return {
+    secret,
+    supabase: createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }),
+  };
 }
 
 async function resolveGoogleAdsServerCredentials(): Promise<{
@@ -40,30 +61,36 @@ async function resolveGoogleAdsServerCredentials(): Promise<{
   clientSecret: string;
   refreshToken: string;
 } | null> {
-  let customerId = (process.env.GOOGLE_ADS_CUSTOMER_ID || '').replace(/-/g, '').trim();
+  let customerId = (process.env.GOOGLE_ADS_CUSTOMER_ID || '').replace(/[^0-9]/g, '').trim();
   let projectId = (process.env.GOOGLE_PROJECT_ID || 'airgenergie-calendar').trim();
-  let conversionActionId = (process.env.GOOGLE_ADS_CONVERSION_EVENT_ID || '').trim();
+  let conversionActionId = (process.env.GOOGLE_ADS_CONVERSION_EVENT_ID || '').replace(/[^0-9]/g, '').trim();
   let clientId = (process.env.GOOGLE_OAUTH_CLIENT_ID || process.env.GOOGLE_ADS_CLIENT_ID || '').trim();
   let clientSecret = (process.env.GOOGLE_OAUTH_CLIENT_SECRET || process.env.GOOGLE_ADS_CLIENT_SECRET || '').trim();
   let refreshToken = (process.env.GOOGLE_ADS_REFRESH_TOKEN || '').trim();
 
-  // Charger automatiquement la connexion OAuth chiffrée depuis Supabase (am_oauth_connections)
   if (!customerId || !conversionActionId || !refreshToken || !clientId || !clientSecret) {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const secret = getDerivedServerIngestSecret();
-    if (url && anonKey && secret) {
+    const rpcCtx = getServerSupabaseRpcClient();
+    if (rpcCtx) {
       try {
-        const supabase = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-        const { data } = await supabase.rpc('am_server_get_google_ads_oauth', { p_secret: secret });
+        const { data } = await rpcCtx.supabase.rpc('am_server_get_google_ads_oauth', {
+          p_secret: rpcCtx.secret,
+        });
         if (data && typeof data === 'object') {
           const row = data as Record<string, string | null>;
-          if (!customerId && row.account_identifier) customerId = row.account_identifier.replace(/[^0-9]/g, '').trim();
+          if (!customerId && row.account_identifier) {
+            customerId = row.account_identifier.replace(/[^0-9]/g, '').trim();
+          }
           if (row.google_project_id) projectId = row.google_project_id.trim();
-          if (!conversionActionId && row.conversion_action_id) conversionActionId = row.conversion_action_id.trim();
+          if (!conversionActionId && row.conversion_action_id) {
+            conversionActionId = row.conversion_action_id.replace(/[^0-9]/g, '').trim();
+          }
           if (!clientId && row.oauth_client_id) clientId = row.oauth_client_id.trim();
-          if (!clientSecret && row.encrypted_client_secret) clientSecret = decryptOAuthToken(row.encrypted_client_secret);
-          if (!refreshToken && row.encrypted_refresh_token) refreshToken = decryptOAuthToken(row.encrypted_refresh_token);
+          if (!clientSecret && row.encrypted_client_secret) {
+            clientSecret = decryptOAuthToken(row.encrypted_client_secret);
+          }
+          if (!refreshToken && row.encrypted_refresh_token) {
+            refreshToken = decryptOAuthToken(row.encrypted_refresh_token);
+          }
         }
       } catch (e) {
         console.warn('[GoogleAdsConversion] Impossible de charger OAuth Supabase:', e);
@@ -78,16 +105,29 @@ async function resolveGoogleAdsServerCredentials(): Promise<{
   return { customerId, projectId, conversionActionId, clientId, clientSecret, refreshToken };
 }
 
+async function markBookingConversionSent(stripeSessionId: string, requestId: string) {
+  const rpcCtx = getServerSupabaseRpcClient();
+  if (!rpcCtx) return;
+  try {
+    await rpcCtx.supabase.rpc('am_server_mark_ads_conversion_sent', {
+      p_secret: rpcCtx.secret,
+      p_stripe_session_id: stripeSessionId,
+      p_tx_id: requestId,
+    });
+  } catch (err) {
+    console.warn('[GoogleAdsConversion] Impossible de marquer ads_conversion_sent_at:', err);
+  }
+}
+
 /**
- * Remontée serveur de la conversion principale "Réservation payée Stripe"
- * directement vers Google Ads API v26 (uploadClickConversions),
- * dédupliquée strictement par orderId === stripe_session_id.
+ * Remontée serveur officielle de la conversion principale "Réservation payée Stripe"
+ * via Google Data Manager API v1 (`https://datamanager.googleapis.com/v1/events:ingest`),
+ * remplaçant `uploadClickConversions` (désactivé par Google pour les nouvelles intégrations).
+ * Dédupliquée strictement par `transactionId === stripe_session_id`.
  */
-export async function sendGoogleAdsServerConversion(input: ServerConversionEventInput): Promise<{
-  sent: boolean;
-  mode: string;
-  transactionId: string;
-}> {
+export async function sendGoogleAdsServerConversion(
+  input: ServerConversionEventInput
+): Promise<ServerConversionResult> {
   const creds = await resolveGoogleAdsServerCredentials();
   if (!creds) {
     return {
@@ -97,7 +137,6 @@ export async function sendGoogleAdsServerConversion(input: ServerConversionEvent
     };
   }
 
-  // Respect strict du Consent Mode RGPD : si aucun click ID ni consentement publicitaire, on n'envoie pas de PII
   if (!input.consentAdsGranted && !input.gclid && !input.gbraid && !input.wbraid) {
     return {
       sent: false,
@@ -106,21 +145,25 @@ export async function sendGoogleAdsServerConversion(input: ServerConversionEvent
     };
   }
 
-  // uploadClickConversions exige au moins un identifiant de clic (gclid, gbraid, wbraid) ou userIdentifiers avec consentement
   const userIdentifiers: Array<Record<string, string>> = [];
   if (input.consentAdsGranted) {
     if (input.clientEmail && input.clientEmail.includes('@')) {
-      userIdentifiers.push({ hashedEmail: sha256Normalized(input.clientEmail) });
+      userIdentifiers.push({ emailAddress: sha256Normalized(input.clientEmail) });
     }
     if (input.clientPhone) {
       const e164 = normalizePhoneE164(input.clientPhone);
       if (e164.length >= 10) {
-        userIdentifiers.push({ hashedPhoneNumber: sha256Normalized(e164) });
+        userIdentifiers.push({ phoneNumber: sha256Normalized(e164) });
       }
     }
   }
 
-  if (!input.gclid && !input.gbraid && !input.wbraid && userIdentifiers.length === 0) {
+  const adIdentifiers: Record<string, string> = {};
+  if (input.gclid) adIdentifiers.gclid = input.gclid;
+  if (input.gbraid) adIdentifiers.gbraid = input.gbraid;
+  if (input.wbraid) adIdentifiers.wbraid = input.wbraid;
+
+  if (Object.keys(adIdentifiers).length === 0 && userIdentifiers.length === 0) {
     return {
       sent: false,
       mode: 'skipped_non_ads_organic_booking',
@@ -146,50 +189,147 @@ export async function sendGoogleAdsServerConversion(input: ServerConversionEvent
     }
 
     const { access_token } = (await tokenRes.json()) as { access_token: string };
-    const consentStatus = input.consentAdsGranted ? 'GRANTED' : 'DENIED';
+    const consentStatus = input.consentAdsGranted ? 'CONSENT_GRANTED' : 'CONSENT_DENIED';
+    const validateOnly = process.env.GOOGLE_ADS_CONVERSION_VALIDATE_ONLY === 'true';
 
-    const conversionPayload: Record<string, unknown> = {
-      conversionAction: `customers/${creds.customerId}/conversionActions/${creds.conversionActionId}`,
-      conversionDateTime: formatGoogleAdsDateTime(input.eventTimestampIso),
+    const eventRecord: Record<string, unknown> = {
+      eventSource: 'WEB',
+      eventTimestamp: formatRfc3339(input.eventTimestampIso),
+      transactionId: input.transactionId,
       conversionValue: Number(input.conversionValueEur.toFixed(2)),
-      currencyCode: 'EUR',
-      orderId: input.transactionId,
+      currency: 'EUR',
+      ...(Object.keys(adIdentifiers).length > 0 ? { adIdentifiers } : {}),
+      ...(userIdentifiers.length > 0 ? { userData: { userIdentifiers } } : {}),
+    };
+
+    const ingestPayload: Record<string, unknown> = {
+      destinations: [
+        {
+          operatingAccount: {
+            accountType: 'GOOGLE_ADS',
+            accountId: creds.customerId,
+          },
+          productDestinationId: String(creds.conversionActionId),
+        },
+      ],
+      events: [eventRecord],
       consent: {
         adUserData: consentStatus,
         adPersonalization: consentStatus,
       },
-      ...(input.gclid ? { gclid: input.gclid } : {}),
-      ...(input.gbraid ? { gbraid: input.gbraid } : {}),
-      ...(input.wbraid ? { wbraid: input.wbraid } : {}),
-      ...(userIdentifiers.length > 0 ? { userIdentifiers } : {}),
+      ...(userIdentifiers.length > 0 ? { encoding: 'HEX' } : {}),
+      validateOnly,
     };
 
-    const uploadRes = await fetch(
-      `https://googleads.googleapis.com/v26/customers/${creds.customerId}:uploadClickConversions`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${access_token}`,
-          'Content-Type': 'application/json',
-          'x-goog-user-project': creds.projectId,
-        },
-        body: JSON.stringify({
-          conversions: [conversionPayload],
-          partialFailure: true,
-          validateOnly: process.env.GOOGLE_ADS_CONVERSION_VALIDATE_ONLY === 'true',
-        }),
-      }
-    );
+    const uploadRes = await fetch('https://datamanager.googleapis.com/v1/events:ingest', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${access_token}`,
+        'Content-Type': 'application/json',
+        'x-goog-user-project': creds.projectId,
+      },
+      body: JSON.stringify(ingestPayload),
+    });
 
+    const rawBody = await uploadRes.text();
     if (!uploadRes.ok) {
-      const errTxt = await uploadRes.text();
-      console.warn('[GoogleAdsConversion] Réponse non-200:', uploadRes.status, errTxt.slice(0, 300));
-      return { sent: false, mode: `api_error_${uploadRes.status}`, transactionId: input.transactionId };
+      const isScopeError =
+        uploadRes.status === 403 && rawBody.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT');
+      console.warn(
+        '[GoogleAdsConversion] Erreur Data Manager API:',
+        uploadRes.status,
+        rawBody.slice(0, 350)
+      );
+      return {
+        sent: false,
+        mode: isScopeError ? 'missing_datamanager_oauth_scope' : `api_error_${uploadRes.status}`,
+        missingScope: isScopeError,
+        errorDetail: rawBody.slice(0, 300),
+        transactionId: input.transactionId,
+      };
     }
 
-    return { sent: true, mode: 'google_ads_api_v26_upload_click_conversions', transactionId: input.transactionId };
+    let requestId = input.transactionId;
+    try {
+      const parsed = JSON.parse(rawBody) as { requestId?: string };
+      if (parsed?.requestId) requestId = parsed.requestId;
+    } catch {
+      // ignore JSON parse failure on empty body
+    }
+
+    if (!validateOnly) {
+      await markBookingConversionSent(input.transactionId, requestId);
+    }
+
+    return {
+      sent: true,
+      mode: 'google_data_manager_api_v1_events_ingest',
+      transactionId: input.transactionId,
+      requestId,
+    };
   } catch (err) {
     console.warn('[GoogleAdsConversion] Exception:', err);
-    return { sent: false, mode: 'exception', transactionId: input.transactionId };
+    return {
+      sent: false,
+      mode: 'exception',
+      errorDetail: err instanceof Error ? err.message : 'exception',
+      transactionId: input.transactionId,
+    };
   }
+}
+
+/**
+ * Rattrapage automatique des réservations payées issues de Google Ads
+ * dont la conversion n'avait pas encore été confirmée (`ads_conversion_sent_at IS NULL`).
+ */
+export async function backfillPendingGoogleAdsConversions(): Promise<{
+  attempted: number;
+  sent: number;
+  missingScope: boolean;
+  results: ServerConversionResult[];
+}> {
+  const rpcCtx = getServerSupabaseRpcClient();
+  if (!rpcCtx) {
+    return { attempted: 0, sent: 0, missingScope: false, results: [] };
+  }
+
+  const { data } = await rpcCtx.supabase.rpc('am_server_list_pending_ads_conversions', {
+    p_secret: rpcCtx.secret,
+  });
+
+  const rows = Array.isArray(data) ? data : [];
+  if (rows.length === 0) {
+    return { attempted: 0, sent: 0, missingScope: false, results: [] };
+  }
+
+  const results: ServerConversionResult[] = [];
+  let sent = 0;
+  let missingScope = false;
+
+  for (const r of rows) {
+    const res = await sendGoogleAdsServerConversion({
+      transactionId: String(r.stripe_session_id),
+      conversionValueEur: Number(r.amount_paid_ttc || 0),
+      eventTimestampIso: String(r.updated_at || r.booked_at || new Date().toISOString()),
+      gclid: r.gclid || null,
+      gbraid: r.gbraid || null,
+      wbraid: r.wbraid || null,
+      clientEmail: r.client_email || null,
+      clientPhone: r.client_phone || null,
+      consentAdsGranted: Boolean(r.consent_ads_granted),
+    });
+    results.push(res);
+    if (res.sent) sent++;
+    if (res.missingScope) {
+      missingScope = true;
+      break;
+    }
+  }
+
+  return {
+    attempted: rows.length,
+    sent,
+    missingScope,
+    results,
+  };
 }

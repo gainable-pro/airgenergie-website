@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Resend } from 'resend';
+import { sendResendEmailSafe } from '@/lib/email';
 import Stripe from 'stripe';
 import {
   applyRefreshedAdminCookies,
@@ -384,9 +384,6 @@ export async function POST(request: NextRequest) {
 
   // Envoi manuel d'un rappel d'entretien conforme CNIL/RGPD (avec règle Curatif -> Préventif & personnalisation libre)
   if (body.action === 'send_retention_reminder' && body.equipmentId) {
-    if (!process.env.RESEND_API_KEY) {
-      return NextResponse.json({ error: 'RESEND_API_KEY manquante.' }, { status: 500 });
-    }
 
     const { data: eq } = await ctx.db
       .from('am_customer_equipments')
@@ -433,8 +430,7 @@ export async function POST(request: NextRequest) {
       targetServiceSlug: typeof body.targetServiceSlug === 'string' ? body.targetServiceSlug : undefined,
     });
 
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    await resend.emails.send({
+    await sendResendEmailSafe({
       from: 'Air G Énergie <contact@airgenergie.com>',
       to: [recipientEmail],
       replyTo: 'contact@airgenergie.fr',
@@ -464,10 +460,6 @@ export async function POST(request: NextRequest) {
 
   // Exécution manuelle de tous les rappels arrivés à échéance (J-2 mois avant anniversaire)
   if (body.action === 'run_due_reminders') {
-    if (!process.env.RESEND_API_KEY) {
-      return NextResponse.json({ error: 'RESEND_API_KEY manquante.' }, { status: 500 });
-    }
-
     const [equipmentsRes, customersRes] = await Promise.all([
       ctx.db.from('am_customer_equipments').select('*').neq('reminder_status', 'sent'),
       ctx.db.from('am_customers').select('*'),
@@ -477,7 +469,6 @@ export async function POST(request: NextRequest) {
     for (const c of customersRes.data || []) customersMap.set(c.id, c);
 
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.airgenergie.fr';
-    const resend = new Resend(process.env.RESEND_API_KEY);
     let sentCount = 0;
 
     for (const eq of equipmentsRes.data || []) {
@@ -488,7 +479,7 @@ export async function POST(request: NextRequest) {
       const built = buildMaintenanceReminderEmail(eq, cust, baseUrl);
       if (!built.schedule.isDueNow) continue;
 
-      await resend.emails.send({
+      await sendResendEmailSafe({
         from: 'Air G Énergie <contact@airgenergie.com>',
         to: [cust.email],
         replyTo: 'contact@airgenergie.fr',

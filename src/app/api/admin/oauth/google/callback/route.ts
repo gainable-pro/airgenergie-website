@@ -5,6 +5,7 @@ import {
   logAdminAudit,
   verifyAdminRequest,
 } from '@/lib/admin-auth';
+import { backfillPendingGoogleAdsConversions } from '@/lib/google-conversions-server';
 
 export async function GET(request: NextRequest) {
   const ctx = await verifyAdminRequest();
@@ -73,6 +74,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const grantedScopes = String(tokenJson.scope || 'https://www.googleapis.com/auth/adwords')
+      .split(/\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
     const encryptedRefresh = encryptOAuthToken(tokenJson.refresh_token);
     await ctx.db.from('am_oauth_connections').upsert({
       provider,
@@ -82,17 +88,24 @@ export async function GET(request: NextRequest) {
       oauth_client_id: clientId,
       encrypted_client_secret: oauthRow?.encrypted_client_secret || encryptOAuthToken(clientSecret),
       encrypted_refresh_token: encryptedRefresh,
-      scopes: [tokenJson.scope || 'https://www.googleapis.com/auth/adwords'],
+      scopes: grantedScopes,
       status: 'connected',
       last_synced_at: null,
     });
+
+    let backfillSummary: Record<string, unknown> = {};
+    if (provider === 'google_ads') {
+      const bf = await backfillPendingGoogleAdsConversions();
+      backfillSummary = { backfilledAttempted: bf.attempted, backfilledSent: bf.sent };
+    }
 
     await logAdminAudit(
       ctx.db,
       ctx.user.email || 'admin',
       'GOOGLE_OAUTH_CONNECTED',
       'am_oauth_connections',
-      provider
+      provider,
+      { scopes: grantedScopes, ...backfillSummary }
     );
 
     const res = NextResponse.redirect(new URL('/admin/google-ads?oauth=connected', request.url));

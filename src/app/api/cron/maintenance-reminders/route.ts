@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { Resend } from 'resend';
+import { sendResendEmailSafe } from '@/lib/email';
 import {
   buildMaintenanceReminderEmail,
   isEligibleMaintenanceEquipment,
@@ -29,10 +29,6 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
-  if (!process.env.RESEND_API_KEY) {
-    return NextResponse.json({ error: 'RESEND_API_KEY manquante.' }, { status: 500 });
-  }
-
   const db = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -55,7 +51,6 @@ export async function GET(request: NextRequest) {
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://www.airgenergie.fr';
-  const resend = new Resend(process.env.RESEND_API_KEY);
   const now = new Date();
 
   let sentCount = 0;
@@ -83,7 +78,7 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-      await resend.emails.send({
+      await sendResendEmailSafe({
         from: 'Air G Énergie <contact@airgenergie.com>',
         to: [cust.email],
         replyTo: 'contact@airgenergie.fr',

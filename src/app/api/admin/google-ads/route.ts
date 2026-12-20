@@ -8,6 +8,7 @@ import {
   logAdminAudit,
   verifyAdminRequest,
 } from '@/lib/admin-auth';
+import { backfillPendingGoogleAdsConversions } from '@/lib/google-conversions-server';
 
 const DEFAULT_NEGATIVE_KEYWORDS = [
   'gratuit',
@@ -436,7 +437,7 @@ async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[
     db
       .from('am_bookings')
       .select(
-        'id, client_name, client_city, client_postal_code, client_phone, service_id, service_name, composition, amount_quoted_ttc, amount_paid_ttc, payment_status, scheduled_date, time_slot, landing_page, gclid, acquisition_channel, booked_at'
+        'id, stripe_session_id, client_name, client_email, client_city, client_postal_code, client_phone, service_id, service_name, composition, amount_quoted_ttc, amount_paid_ttc, payment_status, scheduled_date, time_slot, landing_page, gclid, acquisition_channel, ads_conversion_sent_at, ads_conversion_tx_id, booked_at'
       )
       .gte('booked_at', thirtyDaysAgoIso)
       .or('gclid.not.is.null,acquisition_channel.eq.google_ads')
@@ -469,7 +470,26 @@ async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[
   }
 
   const bookings = bookingsRes.data || [];
-  const paidBookings = bookings.filter((b) => b.payment_status === 'paid');
+  const paidBookingsRaw = bookings.filter((b) => b.payment_status === 'paid');
+  const paidBookings = paidBookingsRaw.map((b) => ({
+    id: b.id,
+    stripeSessionId: b.stripe_session_id || null,
+    clientName: b.client_name,
+    clientEmail: b.client_email || null,
+    clientCity: b.client_city,
+    clientPostalCode: b.client_postal_code,
+    clientPhone: b.client_phone || null,
+    serviceName: b.service_name,
+    composition: b.composition,
+    amountPaidTtc: Number(b.amount_paid_ttc || 0),
+    scheduledDate: b.scheduled_date,
+    timeSlot: b.time_slot,
+    bookedAt: b.booked_at,
+    hasGclid: Boolean(b.gclid),
+    adsConversionSentAt: b.ads_conversion_sent_at || null,
+    adsConversionTxId: b.ads_conversion_tx_id || null,
+  }));
+  const pendingConversionsUploadCount = paidBookingsRaw.filter((b) => !b.ads_conversion_sent_at).length;
   const pendingCheckouts = bookings
     .filter((b) => b.payment_status === 'checkout_started' || b.payment_status === 'expired')
     .map((b) => ({
@@ -496,8 +516,10 @@ async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[
     slotSelections: slotVisitors.size,
     pendingCheckoutsCount: pendingCheckouts.length,
     pendingCheckouts,
-    paidBookingsCount: paidBookings.length,
-    paidRevenueTtc: Math.round(paidBookings.reduce((acc, b) => acc + Number(b.amount_paid_ttc || 0), 0) * 100) / 100,
+    paidBookingsCount: paidBookingsRaw.length,
+    paidBookings,
+    pendingConversionsUploadCount,
+    paidRevenueTtc: Math.round(paidBookingsRaw.reduce((acc, b) => acc + Number(b.amount_paid_ttc || 0), 0) * 100) / 100,
     latestVisitAt,
     oldUrlVisits,
     newUrlVisits,
@@ -693,10 +715,13 @@ export async function GET() {
   // Auto-sync silencieuse toutes les 15 min (pur appel API Google Ads, 0 token IA, 0 €)
   const { data: oauthCheck } = await ctx.db
     .from('am_oauth_connections')
-    .select('status, last_synced_at')
+    .select('status, last_synced_at, scopes')
     .eq('provider', 'google_ads')
     .maybeSingle();
 
+  const storedScopes = Array.isArray(oauthCheck?.scopes) ? oauthCheck.scopes.join(' ') : '';
+  let missingDataManagerScope =
+    oauthCheck?.status === 'connected' && !storedScopes.includes('datamanager');
   let tokenExpired = false;
   let lastSyncError: string | null = null;
   let liveSearchTerms: LiveSearchTermRow[] = [];
@@ -711,6 +736,10 @@ export async function GET() {
           diag.errorDetail ||
           'Jeton OAuth Google Ads expiré (expiration automatique de 7 jours si Google Cloud est en mode Test).';
       } else if (diag.auth) {
+        if (!missingDataManagerScope) {
+          const bf = await backfillPendingGoogleAdsConversions();
+          if (bf.missingScope) missingDataManagerScope = true;
+        }
         if (Date.now() - lastSyncTs >= AUTO_SYNC_INTERVAL_MS) {
           const syncRes = await syncGoogleAdsMetricsNow(ctx.db, diag.auth);
           if (!syncRes.ok && syncRes.error) {
@@ -756,6 +785,7 @@ export async function GET() {
     adsSiteStats,
     syncHealth: {
       tokenExpired,
+      missingDataManagerScope,
       staleSyncHours,
       lastSyncError,
       canOneClickReconnect: Boolean(oauthRes.data?.oauth_client_id),
@@ -840,6 +870,7 @@ export async function POST(request: NextRequest) {
     }
     const adsAuth = diag.auth;
 
+    const bf = await backfillPendingGoogleAdsConversions();
     const syncRes = await syncGoogleAdsMetricsNow(ctx.db, adsAuth);
     if (!syncRes.ok) {
       return NextResponse.json({ error: syncRes.error || 'Erreur API Google Ads' }, { status: 400 });
@@ -848,6 +879,7 @@ export async function POST(request: NextRequest) {
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SYNC_GOOGLE_ADS_LIVE', 'am_ads_metrics_daily', null, {
       syncedRows: syncRes.syncedRows,
       removedAdSchedules: syncRes.removedAdSchedules || 0,
+      backfilledConversionsSent: bf.sent,
     });
 
     return applyRefreshedAdminCookies(
@@ -855,7 +887,32 @@ export async function POST(request: NextRequest) {
         ok: true,
         syncedRows: syncRes.syncedRows,
         removedAdSchedules: syncRes.removedAdSchedules || 0,
+        backfilledConversionsSent: bf.sent,
+        missingDataManagerScope: bf.missingScope,
       }),
+      ctx
+    );
+  }
+
+  // 2bis. Rattrapage manuel 1 clic des conversions Stripe payées vers Google Data Manager API
+  if (body.action === 'backfill_conversions') {
+    const bf = await backfillPendingGoogleAdsConversions();
+    if (bf.missingScope) {
+      return NextResponse.json(
+        {
+          error:
+            'Autorisation Google Data Manager API requise : cliquez sur « Autoriser Data Manager API en 1 clic » pour activer la remontée serveur.',
+          missingDataManagerScope: true,
+        },
+        { status: 403 }
+      );
+    }
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'BACKFILL_ADS_CONVERSIONS', 'am_bookings', null, {
+      attempted: bf.attempted,
+      sent: bf.sent,
+    });
+    return applyRefreshedAdminCookies(
+      NextResponse.json({ ok: true, attempted: bf.attempted, sent: bf.sent }),
       ctx
     );
   }

@@ -90,6 +90,25 @@ interface PendingAdsCheckout {
   bookedAt: string;
 }
 
+interface PaidAdsBooking {
+  id: string;
+  stripeSessionId: string | null;
+  clientName: string;
+  clientEmail: string | null;
+  clientCity: string | null;
+  clientPostalCode: string | null;
+  clientPhone: string | null;
+  serviceName: string;
+  composition: string | null;
+  amountPaidTtc: number;
+  scheduledDate: string | null;
+  timeSlot: string | null;
+  bookedAt: string;
+  hasGclid: boolean;
+  adsConversionSentAt: string | null;
+  adsConversionTxId: string | null;
+}
+
 interface AdsSiteStats {
   uniqueVisitors: number;
   mobilePct: number;
@@ -99,6 +118,8 @@ interface AdsSiteStats {
   pendingCheckoutsCount: number;
   pendingCheckouts: PendingAdsCheckout[];
   paidBookingsCount: number;
+  paidBookings?: PaidAdsBooking[];
+  pendingConversionsUploadCount?: number;
   paidRevenueTtc: number;
   latestVisitAt: string | null;
   oldUrlVisits: number;
@@ -107,6 +128,7 @@ interface AdsSiteStats {
 
 interface SyncHealthState {
   tokenExpired: boolean;
+  missingDataManagerScope?: boolean;
   staleSyncHours: number | null;
   lastSyncError: string | null;
   canOneClickReconnect: boolean;
@@ -626,6 +648,57 @@ function GoogleAdsContent() {
         </div>
       </div>
 
+      {/* ALERTE D'AUTORISATION DATA MANAGER API (NOUVELLE EXIGENCE GOOGLE ADS CONVERSIONS SERVEUR) */}
+      {isConnected && !isSyncBroken && syncHealth.missingDataManagerScope && (
+        <div
+          style={{
+            background: '#EFF6FF',
+            border: '2px solid #0091DA',
+            borderRadius: '0.95rem',
+            padding: '1.05rem 1.25rem',
+            marginBottom: '1.35rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.9rem',
+          }}
+        >
+          <div style={{ flex: '1 1 380px' }}>
+            <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0C4A6E', marginBottom: '0.25rem' }}>
+              🎯 Mise à niveau Google Data Manager API requise pour remonter vos ventes Stripe dans Google Ads
+              {adsSiteStats?.pendingConversionsUploadCount
+                ? ` (${adsSiteStats.pendingConversionsUploadCount} vente payée en attente de remontée)`
+                : ''}
+            </div>
+            <div style={{ fontSize: '0.81rem', color: '#1E3A8A', lineHeight: 1.45 }}>
+              Google bloque désormais l’ancien endpoint <code>uploadClickConversions</code> et exige le droit OAuth{' '}
+              <code>datamanager</code>. Cliquez une seule fois sur le bouton ci-contre : vos ventes payées via Ads
+              seront immédiatement envoyées à Google Ads.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              window.location.href = '/api/admin/oauth/google/start?provider=google_ads';
+            }}
+            style={{
+              padding: '0.68rem 1.15rem',
+              borderRadius: '0.6rem',
+              border: 'none',
+              background: '#0091DA',
+              color: '#FFFFFF',
+              fontWeight: 800,
+              fontSize: '0.84rem',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            🔄 Autoriser Data Manager &amp; Remonter la vente (1 clic) →
+          </button>
+        </div>
+      )}
+
       {/* ALERTE D'EXPIRATION DU TOKEN OAUTH (7 JOURS MODE TEST GOOGLE CLOUD) + RECONNEXION 1 CLIC */}
       {isSyncBroken && (
         <div
@@ -950,6 +1023,107 @@ function GoogleAdsContent() {
                       </div>
                     </div>
                   </div>
+
+                  {(adsSiteStats.paidBookings && adsSiteStats.paidBookings.length > 0) && (
+                    <div style={{ background: '#ECFDF5', border: '1.5px solid #6EE7B7', borderRadius: '0.75rem', padding: '0.85rem 1rem', marginBottom: '0.75rem' }}>
+                      <div style={{ fontWeight: 800, fontSize: '0.84rem', color: '#065F46', marginBottom: '0.45rem' }}>
+                        ✅ Réservation(s) Stripe payée(s) générée(s) par Google Ads :
+                      </div>
+                      {adsSiteStats.paidBookings.map((pb) => (
+                        <div
+                          key={pb.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: '0.5rem',
+                            fontSize: '0.81rem',
+                            color: '#064E3B',
+                            padding: '0.4rem 0',
+                            borderTop: '1px solid rgba(16, 185, 129, 0.18)',
+                          }}
+                        >
+                          <div>
+                            <strong>{pb.clientName}</strong> ({pb.clientPostalCode} {pb.clientCity}) —{' '}
+                            <strong>{pb.amountPaidTtc.toFixed(2)} € TTC payé</strong> • {pb.serviceName}
+                            {pb.composition ? ` (${pb.composition})` : ''}
+                            {pb.scheduledDate ? ` • Intervention : ${pb.scheduledDate} (${pb.timeSlot || ''})` : ''}
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                            {pb.adsConversionSentAt ? (
+                              <span
+                                style={{
+                                  padding: '0.24rem 0.6rem',
+                                  borderRadius: '999px',
+                                  background: '#D1FAE5',
+                                  color: '#065F46',
+                                  fontWeight: 800,
+                                  fontSize: '0.73rem',
+                                }}
+                              >
+                                ✓ Conversion remontée à Google Ads
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (syncHealth.missingDataManagerScope) {
+                                    window.location.href = '/api/admin/oauth/google/start?provider=google_ads';
+                                    return;
+                                  }
+                                  const r = await fetch('/api/admin/google-ads', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ action: 'backfill_conversions' }),
+                                  });
+                                  const j = await r.json();
+                                  if (!r.ok && j.missingDataManagerScope) {
+                                    window.location.href = '/api/admin/oauth/google/start?provider=google_ads';
+                                    return;
+                                  }
+                                  setMsg(
+                                    r.ok
+                                      ? `✅ ${j.sent || 0} conversion(s) Stripe envoyée(s) à Google Ads via Data Manager API.`
+                                      : `❌ ${j.error || 'Erreur remontée conversion'}`
+                                  );
+                                  void load();
+                                }}
+                                style={{
+                                  padding: '0.28rem 0.65rem',
+                                  borderRadius: '0.45rem',
+                                  border: 'none',
+                                  background: '#0091DA',
+                                  color: '#FFF',
+                                  fontWeight: 800,
+                                  fontSize: '0.74rem',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                🎯 Remonter dans Google Ads (1 clic)
+                              </button>
+                            )}
+                            {pb.clientPhone && (
+                              <a
+                                href={`tel:${pb.clientPhone}`}
+                                style={{
+                                  padding: '0.28rem 0.65rem',
+                                  borderRadius: '0.45rem',
+                                  background: '#059669',
+                                  color: '#FFF',
+                                  fontWeight: 800,
+                                  fontSize: '0.76rem',
+                                  textDecoration: 'none',
+                                }}
+                              >
+                                📞 {pb.clientPhone}
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {adsSiteStats.pendingCheckouts.length > 0 && (
                     <div style={{ background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: '0.75rem', padding: '0.85rem 1rem' }}>

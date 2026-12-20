@@ -1,4 +1,60 @@
 import { Resend } from 'resend';
+import { createAnonServerClient, decryptOAuthToken, getDerivedServerIngestSecret } from './admin-auth';
+
+let cachedVaultResendKey: string | null = null;
+
+async function resolveVaultResendApiKey(): Promise<string | null> {
+  if (cachedVaultResendKey) return cachedVaultResendKey;
+  const secret = getDerivedServerIngestSecret();
+  if (!secret || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return null;
+  }
+  try {
+    const client = createAnonServerClient();
+    const { data } = await client.rpc('am_server_get_resend_key', { p_secret: secret });
+    if (data && typeof data === 'object' && (data as Record<string, string>).encrypted_refresh_token) {
+      const decrypted = decryptOAuthToken((data as Record<string, string>).encrypted_refresh_token).trim();
+      if (decrypted) {
+        cachedVaultResendKey = decrypted;
+        return decrypted;
+      }
+    }
+  } catch (err) {
+    console.warn('[ResendVault] Impossible de charger la clé Resend de secours:', err);
+  }
+  return null;
+}
+
+export async function hasConfiguredResendKey(): Promise<boolean> {
+  if (process.env.RESEND_API_KEY) return true;
+  const vault = await resolveVaultResendApiKey();
+  return Boolean(vault);
+}
+
+export async function sendResendEmailSafe(payload: Parameters<Resend['emails']['send']>[0]) {
+  const envKey = (process.env.RESEND_API_KEY || '').trim();
+  if (envKey) {
+    const resend = new Resend(envKey);
+    const res = await resend.emails.send(payload);
+    if (!res.error) return res;
+    console.warn(`[Resend] Clé RESEND_API_KEY env en échec (${res.error.statusCode}: ${res.error.message}) — bascule sur le coffre Supabase.`);
+    if (res.error.statusCode !== 401 && res.error.statusCode !== 403) {
+      throw new Error(`Resend API error (${res.error.statusCode}): ${res.error.message}`);
+    }
+  }
+
+  const vaultKey = await resolveVaultResendApiKey();
+  if (!vaultKey) {
+    throw new Error('Aucune clé RESEND_API_KEY valide disponible (env ni coffre Supabase).');
+  }
+
+  const resendVault = new Resend(vaultKey);
+  const vaultRes = await resendVault.emails.send(payload);
+  if (vaultRes.error) {
+    throw new Error(`Resend API error (${vaultRes.error.statusCode}): ${vaultRes.error.message}`);
+  }
+  return vaultRes;
+}
 
 export interface BookingEmailData {
   serviceName: string;
@@ -36,14 +92,7 @@ export interface CustomerConfirmationEmailData {
 
 // ─── Email pour l'Artisan (Notification interne) ──────────────────────────────
 export async function sendBookingNotificationEmail(booking: BookingEmailData) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.warn('RESEND_API_KEY non configurée — email de notification ignoré');
-    return null;
-  }
-
   try {
-    const resend = new Resend(apiKey);
     const formattedDate = new Date(booking.date).toLocaleDateString('fr-FR', {
       weekday: 'long',
       day: 'numeric',
@@ -122,7 +171,7 @@ export async function sendBookingNotificationEmail(booking: BookingEmailData) {
       }
     }
 
-    const data = await resend.emails.send({
+    const data = await sendResendEmailSafe({
       from: 'Air G Énergie <contact@airgenergie.com>',
       to: ['contact@airgenergie.fr', 'airgenergie@gmail.com'],
       replyTo: booking.clientEmail || 'contact@airgenergie.fr',
@@ -131,7 +180,7 @@ export async function sendBookingNotificationEmail(booking: BookingEmailData) {
       attachments: attachments.length > 0 ? attachments : undefined,
     });
 
-    console.log('✅ Email notification réservation envoyé avec succès:', data);
+    console.log('✅ Email notification réservation envoyé avec succès:', data.data?.id);
     return data;
   } catch (error) {
     console.error('❌ Erreur lors de l\'envoi de l\'email de notification:', error);
@@ -141,14 +190,12 @@ export async function sendBookingNotificationEmail(booking: BookingEmailData) {
 
 // ─── Email pour le Client (avec Facture PDF & copie à contact@airgenergie.fr) ─
 export async function sendCustomerConfirmationEmail(booking: CustomerConfirmationEmailData) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !booking.clientEmail) {
-    console.warn('RESEND_API_KEY ou clientEmail manquant — email client ignoré');
+  if (!booking.clientEmail) {
+    console.warn('clientEmail manquant — email client ignoré');
     return null;
   }
 
   try {
-    const resend = new Resend(apiKey);
     const formattedDate = new Date(booking.date).toLocaleDateString('fr-FR', {
       weekday: 'long',
       day: 'numeric',
@@ -265,7 +312,7 @@ export async function sendCustomerConfirmationEmail(booking: CustomerConfirmatio
       }
     }
 
-    const data = await resend.emails.send({
+    const data = await sendResendEmailSafe({
       from: 'Air G Énergie <contact@airgenergie.com>',
       to: [booking.clientEmail],
       cc: ['contact@airgenergie.fr', 'airgenergie@gmail.com'],
@@ -275,7 +322,7 @@ export async function sendCustomerConfirmationEmail(booking: CustomerConfirmatio
       attachments: attachments.length > 0 ? attachments : undefined,
     });
 
-    console.log('✅ Email client + copie envoyés avec succès:', data);
+    console.log('✅ Email client + copie envoyés avec succès:', data.data?.id);
     return data;
   } catch (error) {
     console.error('❌ Erreur lors de l\'envoi de l\'email client:', error);

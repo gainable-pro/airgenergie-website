@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   const scopes =
     provider === 'google_business_profile'
       ? 'https://www.googleapis.com/auth/business.manage'
-      : 'https://www.googleapis.com/auth/adwords';
+      : 'https://www.googleapis.com/auth/adwords https://www.googleapis.com/auth/datamanager';
 
   const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   authUrl.searchParams.set('client_id', clientId);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { hasConfiguredResendKey } from '@/lib/email';
 import { applyRefreshedAdminCookies, verifyAdminRequest } from '@/lib/admin-auth';
 import { computeInterventionProfitability } from '@/lib/acquisition-math';
 
@@ -334,7 +335,7 @@ export async function GET(request: NextRequest) {
       stripeLive: Boolean(process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_')),
       googleCalendar: Boolean(process.env.GOOGLE_CALENDAR_ID || process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL),
       progbat: Boolean(process.env.PROGBAT_API_TOKEN),
-      resend: Boolean(process.env.RESEND_API_KEY),
+      resend: await hasConfiguredResendKey(),
       openai: Boolean(process.env.OPENAI_API_KEY),
       oauthConnections: oauthRes.data || [],
     },

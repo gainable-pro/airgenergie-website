@@ -198,9 +198,24 @@ export function encryptOAuthToken(plaintext: string): string {
 export function decryptOAuthToken(ciphertext: string): string {
   const [ivHex, tagHex, encHex] = ciphertext.split(':');
   if (!ivHex || !tagHex || !encHex) throw new Error('Invalid encrypted token format');
-  const key = getOAuthCipherKey();
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
-  decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-  const decrypted = Buffer.concat([decipher.update(Buffer.from(encHex, 'hex')), decipher.final()]);
-  return decrypted.toString('utf8');
+
+  const candidateKeys: Buffer[] = [getOAuthCipherKey()];
+  for (const seed of [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_SECRET_KEY]) {
+    if (seed) {
+      candidateKeys.push(crypto.createHmac('sha256', seed).update('airgenergie_oauth_aes256_v1').digest());
+    }
+  }
+
+  let lastErr: unknown;
+  for (const key of candidateKeys) {
+    try {
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+      decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+      const decrypted = Buffer.concat([decipher.update(Buffer.from(encHex, 'hex')), decipher.final()]);
+      return decrypted.toString('utf8');
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('Unable to decrypt token');
 }
