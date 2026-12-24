@@ -177,13 +177,14 @@ function buildCampaignProposalConfig(params: {
       ? [
           trimMax('Entretien de Climatisation', 30),
           trimMax(`À partir de ${priceTTC} € TTC`, 30),
+          trimMax('Nettoyage & Désinfection Clim', 30),
+          trimMax('Air Sain & Performance Clim', 30),
+          trimMax('Votre Confort, Notre Priorité', 30),
           trimMax('Tarif Dégressif Multi-Unités', 30),
           trimMax('Mural, Split, Gainable & Plus', 30),
           trimMax('Réservation Directe en Ligne', 30),
           trimMax('Plus de 200 Avis 5 Étoiles', 30),
-          trimMax('Air G Énergie — Confort & Pro', 30),
           trimMax('Créneau Selon Vos Dispos', 30),
-          trimMax('Facture TVA Immédiate', 30),
           trimMax('Intervention Bouches-du-Rhône', 30),
           trimMax('Tarif Fixe Sans Surprise', 30),
           trimMax('Paiement Sécurisé en Ligne', 30),
@@ -191,14 +192,15 @@ function buildCampaignProposalConfig(params: {
       : [
           trimMax(shortLabel, 30),
           trimMax(`Forfait Réel ${priceTTC} € TTC`, 30),
+          trimMax('Nettoyage & Désinfection Clim', 30),
+          trimMax('Air Sain & Performance Clim', 30),
+          trimMax('Votre Confort, Notre Priorité', 30),
           trimMax('Réservation Directe en Ligne', 30),
           trimMax('Plus de 200 Avis 5 Étoiles', 30),
           trimMax('Créneau Selon Vos Dispos', 30),
           trimMax('Intervention Bouches-du-Rhône', 30),
           trimMax('Paiement Sécurisé en Ligne', 30),
-          trimMax('Air G Énergie — Confort & Pro', 30),
           trimMax('Tarif Fixe Sans Surprise', 30),
-          trimMax('Facture TVA Immédiate', 30),
           trimMax('Frigoriste Qualifié (13)', 30),
         ];
 
@@ -214,11 +216,11 @@ function buildCampaignProposalConfig(params: {
             90
           ),
           trimMax(
-            'Plus de 200 avis 5 étoiles dans les Bouches-du-Rhône. Déplacement inclus & facture TVA.',
+            'Plus de 200 avis 5 étoiles dans les Bouches-du-Rhône. Nettoyage & désinfection complète.',
             90
           ),
           trimMax(
-            'Frigoriste qualifié multimarques (Daikin, Mitsubishi). Paiement sécurisé en ligne.',
+            'Frigoriste qualifié multimarques (Daikin, Mitsubishi). Air sain & performance optimale.',
             90
           ),
         ]
@@ -232,7 +234,7 @@ function buildCampaignProposalConfig(params: {
             90
           ),
           trimMax(
-            `Déplacement inclus dans un rayon de ${radiusKm} km. Facture TVA immédiate.`,
+            'Nettoyage & désinfection complète pour un air sain et une performance optimale.',
             90
           ),
           trimMax(
