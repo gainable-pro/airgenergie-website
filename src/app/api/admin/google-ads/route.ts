@@ -38,6 +38,18 @@ const DEFAULT_NEGATIVE_KEYWORDS = [
   'location',
   'occasion',
   'notice pdf',
+  'rge',
+  'qualipac',
+  'maprimerenov',
+  'prime renov',
+  'pompe a chaleur air eau',
+  'pac air eau',
+  'chaudiere',
+  'comment faire',
+  'faire soi meme',
+  'nettoyage filtre',
+  'nettoyer filtre',
+  'recharger',
 ];
 
 const CLEAN_SHORT_LABELS: Record<string, string> = {
@@ -109,12 +121,26 @@ function buildCampaignProposalConfig(params: {
     ],
     preventive: [
       'entretien climatisation',
+      'nettoyage climatisation',
       'entretien climatisation prix',
       'entretien climatisation réversible 13',
-      `entretien climatisation ${mainCity.toLowerCase()}`,
       'entretien climatisation bi split',
       'entretien climatisation tri split',
       'entretien climatisation gainable',
+      'entretien gainable',
+      'nettoyage gainable',
+      ...geoCities.flatMap((city) => {
+        const cleanCity = city
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[-']/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        return cleanCity
+          ? [`entretien climatisation ${cleanCity}`, `entretien gainable ${cleanCity}`]
+          : [];
+      }),
     ],
     curative: [
       'nettoyage climatisation vapeur',
@@ -176,6 +202,7 @@ function buildCampaignProposalConfig(params: {
     serviceId === 'preventive'
       ? [
           trimMax('Entretien de Climatisation', 30),
+          'Clim {LOCATION(City):Bouches-du-Rhône}',
           trimMax(`À partir de ${priceTTC} € TTC`, 30),
           trimMax('Nettoyage & Désinfection Clim', 30),
           trimMax('Air Sain & Performance Clim', 30),
