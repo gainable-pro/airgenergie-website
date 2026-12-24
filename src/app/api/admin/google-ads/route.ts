@@ -115,7 +115,6 @@ function buildCampaignProposalConfig(params: {
       'entretien climatisation bi split',
       'entretien climatisation tri split',
       'entretien climatisation gainable',
-      'attestation entretien climatisation cerfa',
     ],
     curative: [
       'nettoyage climatisation vapeur',
@@ -184,7 +183,7 @@ function buildCampaignProposalConfig(params: {
           trimMax('Plus de 200 Avis 5 Étoiles', 30),
           trimMax('Air G Énergie — Confort & Pro', 30),
           trimMax('Créneau Selon Vos Dispos', 30),
-          trimMax('Attestation Cerfa Incluse', 30),
+          trimMax('Facture TVA Immédiate', 30),
           trimMax('Intervention Bouches-du-Rhône', 30),
           trimMax('Tarif Fixe Sans Surprise', 30),
           trimMax('Paiement Sécurisé en Ligne', 30),
@@ -195,7 +194,6 @@ function buildCampaignProposalConfig(params: {
           trimMax('Réservation Directe en Ligne', 30),
           trimMax('Plus de 200 Avis 5 Étoiles', 30),
           trimMax('Créneau Selon Vos Dispos', 30),
-          trimMax('Attestation Cerfa Incluse', 30),
           trimMax('Intervention Bouches-du-Rhône', 30),
           trimMax('Paiement Sécurisé en Ligne', 30),
           trimMax('Air G Énergie — Confort & Pro', 30),
@@ -216,11 +214,11 @@ function buildCampaignProposalConfig(params: {
             90
           ),
           trimMax(
-            'Plus de 200 avis 5 étoiles dans les Bouches-du-Rhône. Déplacement inclus & Cerfa officiel.',
+            'Plus de 200 avis 5 étoiles dans les Bouches-du-Rhône. Déplacement inclus & facture TVA.',
             90
           ),
           trimMax(
-            'Frigoriste qualifié multimarques (Daikin, Mitsubishi). Paiement sécurisé & facture TVA.',
+            'Frigoriste qualifié multimarques (Daikin, Mitsubishi). Paiement sécurisé en ligne.',
             90
           ),
         ]
@@ -234,7 +232,7 @@ function buildCampaignProposalConfig(params: {
             90
           ),
           trimMax(
-            `Déplacement inclus dans un rayon de ${radiusKm} km. Attestation Cerfa & facture TVA.`,
+            `Déplacement inclus dans un rayon de ${radiusKm} km. Facture TVA immédiate.`,
             90
           ),
           trimMax(
