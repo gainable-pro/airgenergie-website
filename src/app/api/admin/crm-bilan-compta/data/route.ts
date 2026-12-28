@@ -139,7 +139,7 @@ export async function GET(request: NextRequest) {
 
   const forceRefresh = request.nextUrl.searchParams.get('refresh') === '1';
 
-  const [progbatToken, cacheRowsRes, leadsRes, customersRes, equipmentsRes, bookingsRes, paymentsRes, costsRes, goalsRes, adsRes] =
+  const [progbatToken, cacheRowsRes, leadsRes, customersRes, equipmentsRes, bookingsRes, paymentsRes, costsRes, goalsRes, adsRes, funnelRes] =
     await Promise.all([
       resolveProgbatToken(ctx.db),
       ctx.db.from('am_crm_cache').select('cache_key, payload, updated_at').in('cache_key', ['bank_reconciliation', 'progbat_cache']),
@@ -151,6 +151,7 @@ export async function GET(request: NextRequest) {
       ctx.db.from('am_service_costs').select('*'),
       ctx.db.from('am_monthly_goals').select('*'),
       ctx.db.from('am_ads_metrics_daily').select('*'),
+      ctx.db.from('am_funnel_events').select('step_number, step_name, acquisition_channel, visitor_id').limit(10000),
     ]);
 
   const cacheRows = cacheRowsRes.data || [];
@@ -199,6 +200,31 @@ export async function GET(request: NextRequest) {
     };
   });
 
+  const funnelMap = new Map<
+    string,
+    { step_number: number; step_name: string; acquisition_channel: string; events: number; visitors: Set<string> }
+  >();
+  for (const ev of funnelRes.data || []) {
+    const sn = Number(ev.step_number || 1);
+    const sname = String(ev.step_name || 'page_view');
+    const ch = String(ev.acquisition_channel || 'direct');
+    const key = `${sn}|${sname}|${ch}`;
+    let entry = funnelMap.get(key);
+    if (!entry) {
+      entry = { step_number: sn, step_name: sname, acquisition_channel: ch, events: 0, visitors: new Set() };
+      funnelMap.set(key, entry);
+    }
+    entry.events++;
+    if (ev.visitor_id) entry.visitors.add(String(ev.visitor_id));
+  }
+  const funnelSummary = Array.from(funnelMap.values()).map((f) => ({
+    step_number: f.step_number,
+    step_name: f.step_name,
+    acquisition_channel: f.acquisition_channel,
+    events: f.events,
+    unique_visitors: f.visitors.size,
+  }));
+
   const supabase = {
     syncedAt: new Date().toISOString(),
     source: 'supabase_live',
@@ -210,7 +236,7 @@ export async function GET(request: NextRequest) {
     service_costs: costsRes.data || [],
     monthly_goals: goalsRes.data || [],
     ads_daily: adsRes.data || [],
-    funnel_summary: [],
+    funnel_summary: funnelSummary,
   };
 
   const res = NextResponse.json({
