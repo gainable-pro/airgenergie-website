@@ -184,7 +184,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <Link
+              href="/devis-installation-climatisation"
+              target="_blank"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                fontSize: '0.8rem',
+                fontWeight: 800,
+                color: '#065F46',
+                padding: '0.4rem 0.75rem',
+                borderRadius: '0.5rem',
+                border: '1px solid #A7F3D0',
+                background: '#ECFDF5',
+              }}
+            >
+              Landing Devis Clim <ExternalLink size={13} />
+            </Link>
             <Link
               href="/reservation-en-ligne"
               target="_blank"
@@ -201,7 +219,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 background: '#F0F9FF',
               }}
             >
-              Page Réservation <ExternalLink size={13} />
+              Page Entretien <ExternalLink size={13} />
             </Link>
           </div>
         </header>

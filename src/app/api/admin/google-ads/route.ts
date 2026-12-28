@@ -10,6 +10,7 @@ import {
 } from '@/lib/admin-auth';
 import { backfillPendingGoogleAdsConversions } from '@/lib/google-conversions-server';
 import { filterGenuineUnpaidBookings } from '@/lib/booking-cleaners';
+import { BOOKING_CITIES_50KM } from '@/lib/seo-data';
 
 const DEFAULT_NEGATIVE_KEYWORDS = [
   'gratuit',
@@ -53,7 +54,56 @@ const DEFAULT_NEGATIVE_KEYWORDS = [
   'recharger',
 ];
 
+const INSTALLATION_NEGATIVE_KEYWORDS = [
+  'soi même',
+  'tutoriel',
+  'youtube',
+  'comment installer',
+  'comment poser',
+  'faire soi meme',
+  'leroy merlin',
+  'castorama',
+  'bricoman',
+  'manomano',
+  'brico depot',
+  'emploi',
+  'recrutement',
+  'salaire',
+  'formation',
+  'stage',
+  'alternance',
+  'voiture',
+  'automobile',
+  'norauto',
+  'feu vert',
+  'midas',
+  'recharge gaz auto',
+  'location',
+  'occasion',
+  'leboncoin',
+  'notice pdf',
+  'rge',
+  'qualipac',
+  'maprimerenov',
+  'prime renov',
+  'cee',
+  'aide etat',
+  'pompe a chaleur air eau',
+  'pac air eau',
+  'chaudiere',
+  'climatiseur mobile',
+  'clim mobile',
+  'climatiseur portable',
+  'monobloc',
+  'entretien climatisation',
+  'nettoyage filtre',
+  'nettoyer filtre',
+  'depannage',
+  'panne',
+];
+
 const CLEAN_SHORT_LABELS: Record<string, string> = {
+  devis: 'Installation Clim & Gainable',
   'pac-air-eau': 'Entretien PAC Air/Eau',
   preventive: 'Entretien Clim Split',
   curative: 'Clim Curatif Vapeur',
@@ -107,12 +157,41 @@ function buildCampaignProposalConfig(params: {
   dailyBudgetEur: number;
   maxCpcEur: number;
 }) {
-  const { serviceId, catalogName, priceTTC, landingPath, geoCities, radiusKm, dailyBudgetEur, maxCpcEur } = params;
+  const { serviceId, catalogName, priceTTC, landingPath, geoCities, dailyBudgetEur, maxCpcEur } = params;
   const mainCity = geoCities[0] || 'Miramas';
-  const targetUrl = `https://www.airgenergie.fr${landingPath}`;
+  const effectiveLandingPath = serviceId === 'devis' ? '/devis-installation-climatisation' : landingPath;
+  const targetUrl = `https://www.airgenergie.fr${effectiveLandingPath}`;
   const shortLabel = CLEAN_SHORT_LABELS[serviceId] || trimMax(catalogName, 22);
 
+  const normalizeCityKw = (city: string) =>
+    city
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[-']/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
   const keywordTemplates: Record<string, string[]> = {
+    devis: [
+      'installation climatisation',
+      'installateur climatisation',
+      'installation climatisation gainable',
+      'climatisation gainable installation',
+      'devis climatisation',
+      'devis installation climatisation',
+      'devis climatisation gainable',
+      'pose climatisation reversible',
+      'installation multi split',
+      'climatisation maison devis',
+      'climatisation appartement installation',
+      ...geoCities.flatMap((city) => {
+        const cleanCity = normalizeCityKw(city);
+        return cleanCity
+          ? [`installation climatisation ${cleanCity}`, `climatisation gainable ${cleanCity}`]
+          : [];
+      }),
+    ],
     'pac-air-eau': [
       'entretien pompe à chaleur air eau',
       'entretien pac air eau obligatoire',
@@ -200,7 +279,25 @@ function buildCampaignProposalConfig(params: {
   ]);
 
   const headlines =
-    serviceId === 'preventive'
+    serviceId === 'devis'
+      ? [
+          trimMax('Installation Clim & Gainable', 30),
+          'Clim {LOCATION(City):Bouches-du-Rhône}',
+          trimMax('Étude & Devis Clim sur Place', 30),
+          trimMax('Dimensionnement Gratuit RDV', 30),
+          trimMax('Maison, Appartement & Pro', 30),
+          trimMax('Gainable Invisible & Airzone', 30),
+          trimMax('Mono-Split & Multi-Split', 30),
+          trimMax('Réservez Votre Créneau RDV', 30),
+          trimMax('Expert Vérifié Gainable.fr', 30),
+          trimMax('Plus de 200 Avis 5 Étoiles', 30),
+          trimMax('Daikin, Mitsubishi, Atlantic', 30),
+          trimMax('Garantie Décennale Incluse', 30),
+          trimMax('Frigoriste Certifié (13)', 30),
+          trimMax('Configurateur Clim en Ligne', 30),
+          trimMax('Votre Confort Notre Priorité', 30),
+        ]
+      : serviceId === 'preventive'
       ? [
           trimMax('Entretien de Climatisation', 30),
           'Clim {LOCATION(City):Bouches-du-Rhône}',
@@ -233,7 +330,26 @@ function buildCampaignProposalConfig(params: {
         ];
 
   const descriptions =
-    serviceId === 'preventive'
+    serviceId === 'devis'
+      ? [
+          trimMax(
+            'Configurez votre projet (Maison, Appart, Société) et réservez votre RDV devis en ligne.',
+            90
+          ),
+          trimMax(
+            'Spécialiste climatisation gainable, Airzone et split. Étude thermique & chiffrage précis.',
+            90
+          ),
+          trimMax(
+            'Expert Vérifié Gainable.fr et +200 avis Google 5 étoiles dans les Bouches-du-Rhône (13).',
+            90
+          ),
+          trimMax(
+            'Installation Daikin, Mitsubishi, Atlantic avec garantie décennale. Créneau selon dispos.',
+            90
+          ),
+        ]
+      : serviceId === 'preventive'
       ? [
           trimMax(
             `Entretien clim dès ${priceTTC} € TTC, tarif dégressif dès 2 unités (mural, multi-split, gainable).`,
@@ -272,7 +388,10 @@ function buildCampaignProposalConfig(params: {
         ];
 
   return {
-    campaignName: `[SEARCH-13] ${shortLabel} (${priceTTC}€) — Basse Saison 2027`,
+    campaignName:
+      serviceId === 'devis'
+        ? `[SEARCH-13] ${shortLabel} (RDV Devis) — 2027`
+        : `[SEARCH-13] ${shortLabel} (${priceTTC}€) — Basse Saison 2027`,
     targetUrl,
     adGroups: [
       {
@@ -283,7 +402,7 @@ function buildCampaignProposalConfig(params: {
     ],
     rsaAds: [{ headlines, descriptions, finalUrl: targetUrl }],
     keywords,
-    negativeKeywords: DEFAULT_NEGATIVE_KEYWORDS,
+    negativeKeywords: serviceId === 'devis' ? INSTALLATION_NEGATIVE_KEYWORDS : DEFAULT_NEGATIVE_KEYWORDS,
     adSchedule: {
       days: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'],
       hours: '24h/24 • 7j/7 (Toujours en ligne, sans limitation)',
@@ -1232,9 +1351,25 @@ export async function GET() {
     ? Math.round(((Date.now() - new Date(finalLastSynced).getTime()) / 3600000) * 10) / 10
     : null;
 
+  const paidEligibleServices = costsRes.data || [];
+  const eligibleServices = [
+    ...paidEligibleServices,
+    ...(paidEligibleServices.some((s: { service_id?: string }) => s.service_id === 'devis')
+      ? []
+      : [
+          {
+            service_id: 'devis',
+            catalog_name: 'Étude, Dimensionnement & Devis Installation Clim / Gainable (Landing Interactive)',
+            catalog_price_ttc: 0,
+            landing_path: '/devis-installation-climatisation',
+            seasonality_jan_apr_score: 95,
+          },
+        ]),
+  ];
+
   const res = NextResponse.json({
     settings: settingsRes.data,
-    eligibleServices: costsRes.data || [],
+    eligibleServices,
     metrics,
     totalSpentEur,
     unprofitableAlerts,
@@ -1425,11 +1560,21 @@ export async function POST(request: NextRequest) {
   // 4. Générer un brouillon complet de campagne Search en 1 clic
   if (body.action === 'generate_proposal') {
     const { serviceId, geoCities, radiusKm = 50, dailyBudgetEur = 16, maxCpcEur = 2.4 } = body;
-    const { data: svc } = await ctx.db.from('am_service_costs').select('*').eq('service_id', serviceId).single();
+    const isDevisLanding = serviceId === 'devis';
+    const { data: dbSvc } = await ctx.db.from('am_service_costs').select('*').eq('service_id', serviceId).maybeSingle();
 
-    if (!svc || Number(svc.catalog_price_ttc) <= 0) {
+    const svc = isDevisLanding
+      ? {
+          service_id: 'devis',
+          catalog_name: 'Étude, Dimensionnement & Devis Installation Clim / Gainable',
+          catalog_price_ttc: 0,
+          landing_path: '/devis-installation-climatisation',
+        }
+      : dbSvc;
+
+    if (!svc || (!isDevisLanding && Number(svc.catalog_price_ttc) <= 0)) {
       return NextResponse.json(
-        { error: 'Seules les prestations payantes du catalogue réel peuvent faire l’objet d’une campagne directe.' },
+        { error: 'Prestation invalide pour la génération de campagne Google Ads.' },
         { status: 400 }
       );
     }
@@ -1442,15 +1587,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const defaultCitiesList = isDevisLanding
+      ? BOOKING_CITIES_50KM.map((c) => c.label)
+      : ['Miramas', 'Salon-de-Provence', 'Aix-en-Provence', 'Istres', 'Martigues'];
+    const resolvedCities =
+      Array.isArray(geoCities) && geoCities.length > 0 ? geoCities : defaultCitiesList;
+
     const built = buildCampaignProposalConfig({
       serviceId: svc.service_id,
       catalogName: svc.catalog_name,
       priceTTC: Number(svc.catalog_price_ttc),
       landingPath: svc.landing_path,
-      geoCities:
-        Array.isArray(geoCities) && geoCities.length > 0
-          ? geoCities
-          : ['Miramas', 'Salon-de-Provence', 'Aix-en-Provence', 'Istres', 'Martigues'],
+      geoCities: resolvedCities,
       radiusKm: Number(radiusKm),
       dailyBudgetEur: Number(dailyBudgetEur),
       maxCpcEur: Number(maxCpcEur),
@@ -1462,10 +1610,7 @@ export async function POST(request: NextRequest) {
         campaign_name: built.campaignName,
         service_id: svc.service_id,
         target_url: built.targetUrl,
-        geo_cities:
-          Array.isArray(geoCities) && geoCities.length > 0
-            ? geoCities
-            : ['Miramas', 'Salon-de-Provence', 'Aix-en-Provence', 'Istres', 'Martigues'],
+        geo_cities: resolvedCities,
         geo_radius_km: Number(radiusKm),
         daily_budget_eur: Number(dailyBudgetEur),
         monthly_budget_cap_eur: built.monthlyCapEur,

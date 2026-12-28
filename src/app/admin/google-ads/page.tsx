@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { BOOKING_CITIES_50KM } from '@/lib/seo-data';
 import {
   Megaphone,
   PauseCircle,
@@ -1357,16 +1358,25 @@ function GoogleAdsContent() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
           <div>
             <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
-              Prestation payante (`STRIPE_CATALOG`)
+              Prestation ou Landing Page cible
             </label>
             <select
               value={selectedService}
-              onChange={(e) => setSelectedService(e.target.value)}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setSelectedService(nextVal);
+                if (nextVal === 'devis') {
+                  setCitiesText(BOOKING_CITIES_50KM.map((c) => c.label).join(', '));
+                  setRadiusKm(50);
+                }
+              }}
               style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1', fontWeight: 700, background: '#FFF' }}
             >
               {services.map((s) => (
                 <option key={s.service_id} value={s.service_id}>
-                  {s.catalog_name} — {s.catalog_price_ttc} € TTC
+                  {Number(s.catalog_price_ttc) > 0
+                    ? `${s.catalog_name} — ${s.catalog_price_ttc} € TTC`
+                    : `${s.catalog_name} — RDV 0 €`}
                 </option>
               ))}
             </select>

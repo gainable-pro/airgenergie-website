@@ -5,6 +5,7 @@ import Image from 'next/image';
 import type { Metadata } from 'next';
 import { Phone, Clock, ShieldCheck, MapPin, Check, FileText, ChevronRight, HelpCircle, Sparkles } from 'lucide-react';
 import BookingWizard from '@/components/booking/BookingWizard';
+import DevisInstallationWizard from '@/components/booking/DevisInstallationWizard';
 import { getSeoAlternates, getSeoDomain } from '@/lib/seo-url';
 
 interface ServiceData {
@@ -31,21 +32,21 @@ const SERVICES_CATALOG: Record<string, ServiceData> = {
     price: 0,
     duration: '45 min',
     image: '/images/technician-handshake.png',
-    subtitle: 'Déplacement sous 48h jusqu\'à 100 km à la ronde — Miramas, Aix, Marseille, Salon, Alpilles, La Ciotat... (gratuit)',
-    desc: 'Réalisation d\'une étude technique complète pour l\'installation ou le remplacement d\'une climatisation réversible ou pompe à chaleur.',
+    subtitle: 'Visite technique & dimensionnement gratuit dans les Bouches-du-Rhône (Miramas, Salon, Aix, Istres, Martigues, Marseille, Arles...)',
+    desc: 'Réalisation d\'une étude technique complète sur place pour l\'installation ou le remplacement d\'une climatisation réversible (Gainable Airzone, Multi-Split, Split mural, Console ou Cassette).',
     details: [
-      'Calcul des puissances thermiques nécessaires (bilan thermique)',
-      'Analyse de la faisabilité technique (implantation, cheminement)',
-      'Conseils personnalisés sur le choix du système (mono, multi, gainable)',
+      'Calcul des puissances thermiques nécessaires (bilan thermique pièce par pièce)',
+      'Analyse de la faisabilité technique (combles, implantation, cheminement)',
+      'Conseils personnalisés sur le choix du système (gainable invisible, mono, multi-split)',
       'Vérification du réseau électrique existant et raccordements',
-      'Établissement d\'un devis gratuit détaillé sous 24h'
+      'Établissement d\'un devis gratuit détaillé sous 24 à 48h'
     ],
     conseilsTitle: 'Conseil de l\'expert : Pourquoi un dimensionnement précis est-il capital ?',
-    conseilsContent: 'Avant d\'installer un climatiseur réversible dans votre logement ou local professionnel (à Miramas, Salon-de-Provence, Aix-en-Provence, Marseille, Istres, Arles ou dans toute la région), une étude thermique de votre pièce est essentielle. Un système sous-dimensionné fonctionnera en continu sans jamais atteindre la température de consigne, entraînant une surconsommation électrique et une usure prématurée du compresseur. À l\'inverse, un appareil sur-dimensionné engendrera des cycles courts répétés préjudiciables à la longévité de l\'électronique et du compresseur.',
+    conseilsContent: 'Avant d\'installer un climatiseur réversible dans votre logement ou local professionnel (à Miramas, Salon-de-Provence, Aix-en-Provence, Marseille, Istres, Martigues ou Arles), une étude thermique sur place est essentielle. Un système sous-dimensionné fonctionnera en continu sans jamais atteindre la température souhaitée, entraînant une surconsommation électrique. À l\'inverse, un appareil sur-dimensionné provoquera des cycles courts répétés préjudiciables à la longévité du compresseur.',
     conseilsList: [
-      'Choisissez l\'emplacement de l\'unité extérieure de manière à limiter les nuisances sonores pour le voisinage.',
-      'Privilégiez les appareils certifiés Eurovent pour garantir les performances annoncées.',
-      'Renseignez-vous sur les aides de l\'État (CEE, MaPrimeRénov\') pour réduire le coût d\'installation.'
+      'Choisissez l\'emplacement de l\'unité extérieure de manière à garantir la discrétion acoustique.',
+      'Privilégiez des équipements de grandes marques reconnues (Daikin, Mitsubishi Electric, Atlantic, Toshiba) pour la fiabilité et la disponibilité des pièces.',
+      'En maison individuelle avec combles, la climatisation gainable avec régulation Airzone offre un confort silencieux et 100 % invisible.'
     ],
     techniqueSpecs: [
       'Relevé précis des volumes et de l\'isolation thermique',
@@ -766,7 +767,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             </p>
           </div>
 
-          <BookingWizard initialServiceId={data.id} />
+          {data.id === 'devis' ? <DevisInstallationWizard /> : <BookingWizard initialServiceId={data.id} />}
         </div>
       </section>
 
