@@ -20,6 +20,8 @@ export interface ServerConversionResult {
   transactionId: string;
   requestId?: string | null;
   missingScope?: boolean;
+  apiNotEnabled?: boolean;
+  enableApiUrl?: string | null;
   errorDetail?: string;
 }
 
@@ -209,6 +211,10 @@ export async function sendGoogleAdsServerConversion(
             accountType: 'GOOGLE_ADS',
             accountId: creds.customerId,
           },
+          loginAccount: {
+            accountType: 'GOOGLE_ADS',
+            accountId: creds.customerId,
+          },
           productDestinationId: String(creds.conversionActionId),
         },
       ],
@@ -235,16 +241,41 @@ export async function sendGoogleAdsServerConversion(
     if (!uploadRes.ok) {
       const isScopeError =
         uploadRes.status === 403 && rawBody.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT');
+      const isApiNotEnabled =
+        uploadRes.status === 403 &&
+        (rawBody.includes('SERVICE_DISABLED') ||
+          rawBody.includes('datamanager.googleapis.com') ||
+          rawBody.includes('has not been used in project'));
+      const enableApiUrl = isApiNotEnabled
+        ? `https://console.cloud.google.com/apis/library/datamanager.googleapis.com?project=${encodeURIComponent(creds.projectId)}`
+        : null;
+
+      let cleanErr = rawBody.slice(0, 300);
+      try {
+        const parsedErr = JSON.parse(rawBody) as { error?: { message?: string; status?: string } };
+        if (parsedErr?.error?.message) {
+          cleanErr = parsedErr.error.message;
+        }
+      } catch {
+        // keep raw text fallback
+      }
+
       console.warn(
         '[GoogleAdsConversion] Erreur Data Manager API:',
         uploadRes.status,
-        rawBody.slice(0, 350)
+        cleanErr
       );
       return {
         sent: false,
-        mode: isScopeError ? 'missing_datamanager_oauth_scope' : `api_error_${uploadRes.status}`,
+        mode: isScopeError
+          ? 'missing_datamanager_oauth_scope'
+          : isApiNotEnabled
+            ? 'datamanager_api_not_enabled'
+            : `api_error_${uploadRes.status}`,
         missingScope: isScopeError,
-        errorDetail: rawBody.slice(0, 300),
+        apiNotEnabled: isApiNotEnabled,
+        enableApiUrl,
+        errorDetail: cleanErr,
         transactionId: input.transactionId,
       };
     }
@@ -286,11 +317,22 @@ export async function backfillPendingGoogleAdsConversions(): Promise<{
   attempted: number;
   sent: number;
   missingScope: boolean;
+  apiNotEnabled: boolean;
+  enableApiUrl: string | null;
+  firstErrorDetail: string | null;
   results: ServerConversionResult[];
 }> {
   const rpcCtx = getServerSupabaseRpcClient();
   if (!rpcCtx) {
-    return { attempted: 0, sent: 0, missingScope: false, results: [] };
+    return {
+      attempted: 0,
+      sent: 0,
+      missingScope: false,
+      apiNotEnabled: false,
+      enableApiUrl: null,
+      firstErrorDetail: null,
+      results: [],
+    };
   }
 
   const { data } = await rpcCtx.supabase.rpc('am_server_list_pending_ads_conversions', {
@@ -299,12 +341,23 @@ export async function backfillPendingGoogleAdsConversions(): Promise<{
 
   const rows = Array.isArray(data) ? data : [];
   if (rows.length === 0) {
-    return { attempted: 0, sent: 0, missingScope: false, results: [] };
+    return {
+      attempted: 0,
+      sent: 0,
+      missingScope: false,
+      apiNotEnabled: false,
+      enableApiUrl: null,
+      firstErrorDetail: null,
+      results: [],
+    };
   }
 
   const results: ServerConversionResult[] = [];
   let sent = 0;
   let missingScope = false;
+  let apiNotEnabled = false;
+  let enableApiUrl: string | null = null;
+  let firstErrorDetail: string | null = null;
 
   for (const r of rows) {
     const res = await sendGoogleAdsServerConversion({
@@ -319,9 +372,18 @@ export async function backfillPendingGoogleAdsConversions(): Promise<{
       consentAdsGranted: Boolean(r.consent_ads_granted),
     });
     results.push(res);
-    if (res.sent) sent++;
+    if (res.sent) {
+      sent++;
+    } else if (!firstErrorDetail && res.errorDetail) {
+      firstErrorDetail = res.errorDetail;
+    }
     if (res.missingScope) {
       missingScope = true;
+      break;
+    }
+    if (res.apiNotEnabled) {
+      apiNotEnabled = true;
+      enableApiUrl = res.enableApiUrl || null;
       break;
     }
   }
@@ -330,6 +392,9 @@ export async function backfillPendingGoogleAdsConversions(): Promise<{
     attempted: rows.length,
     sent,
     missingScope,
+    apiNotEnabled,
+    enableApiUrl,
+    firstErrorDetail,
     results,
   };
 }

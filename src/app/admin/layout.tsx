@@ -24,6 +24,7 @@ import {
   X,
   ExternalLink,
   ShieldCheck,
+  Calculator,
 } from 'lucide-react';
 import styles from './admin.module.css';
 
@@ -32,6 +33,7 @@ const NAV_GROUPS = [
     label: 'Pilotage & Stratégie',
     items: [
       { href: '/admin', label: 'Tableau de bord', icon: LayoutDashboard, exact: true },
+      { href: '/admin/crm-bilan-compta', label: 'CRM Bilan Compta', icon: Calculator },
       { href: '/admin/objectifs', label: 'Objectifs commerciaux', icon: Target },
       { href: '/admin/etude-marche', label: 'Étude de marché', icon: Search },
       { href: '/admin/rentabilite', label: 'Rentabilité', icon: TrendingUp },
@@ -72,6 +74,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [adminEmail, setAdminEmail] = useState<string>('Administrateur');
 
   const isLoginPage = pathname === '/admin/login';
+  const isFullScreenCrmPage = pathname === '/admin/crm-bilan-compta';
 
   useEffect(() => {
     if (isLoginPage) return;
@@ -89,7 +92,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       .catch(() => {});
   }, [pathname, isLoginPage, router]);
 
-  if (isLoginPage) {
+  if (isLoginPage || isFullScreenCrmPage) {
     return <>{children}</>;
   }
 

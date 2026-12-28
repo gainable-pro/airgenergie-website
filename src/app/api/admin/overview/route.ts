@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { hasConfiguredResendKey } from '@/lib/email';
 import { applyRefreshedAdminCookies, verifyAdminRequest } from '@/lib/admin-auth';
 import { computeInterventionProfitability } from '@/lib/acquisition-math';
+import {
+  classifyContactLead,
+  deduplicateHistoricalBookings,
+  filterGenuineUnpaidBookings,
+} from '@/lib/booking-cleaners';
 
 export async function GET(request: NextRequest) {
   const ctx = await verifyAdminRequest();
@@ -36,6 +41,7 @@ export async function GET(request: NextRequest) {
     adsMetricsRes,
     funnelRes,
     oauthRes,
+    leadsRes,
   ] = await Promise.all([
     ctx.db.from('am_settings').select('*').eq('id', 1).single(),
     ctx.db.from('am_monthly_goals').select('*').order('month_key', { ascending: true }),
@@ -44,6 +50,7 @@ export async function GET(request: NextRequest) {
     ctx.db.from('am_ads_metrics_daily').select('*').gte('metric_date', prevFrom).lte('metric_date', to),
     ctx.db.from('am_funnel_events').select('step_number, step_name, service_id, acquisition_channel, created_at').gte('created_at', `${from}T00:00:00Z`).lte('created_at', `${to}T23:59:59Z`),
     ctx.db.from('am_oauth_connections').select('provider, account_identifier, status, last_synced_at'),
+    ctx.db.from('leads').select('id, created_at, full_name, email, phone, city, service_type, message, status').order('created_at', { ascending: false }).limit(60),
   ]);
 
   const settings = settingsRes.data || {
@@ -62,7 +69,7 @@ export async function GET(request: NextRequest) {
   const costMap = new Map<string, (typeof serviceCosts)[number]>();
   for (const c of serviceCosts) costMap.set(c.service_id, c);
 
-  const allBookings = bookingsRes.data || [];
+  const allBookings = deduplicateHistoricalBookings(bookingsRes.data || []);
   const allAds = adsMetricsRes.data || [];
 
   const matchesFilters = (b: Record<string, unknown>) => {
@@ -122,7 +129,6 @@ export async function GET(request: NextRequest) {
       bookings.reduce((acc, b) => acc + Number(b.amount_net_collected_eur || 0), 0)
     );
 
-    const totalBookingsCount = bookings.length;
     const paidBookingsCount = paidBookings.length;
     const avgBasketTTC = paidBookingsCount > 0 ? round2(revenueTTC / paidBookingsCount) : 0;
 
@@ -133,7 +139,9 @@ export async function GET(request: NextRequest) {
     const ctrPct = impressions > 0 ? round2((clicks / impressions) * 100) : 0;
 
     // CPA & ROAS Google Ads calculés STRICTEMENT sur les réservations payées issues de google_ads (jamais sur le CA organique !)
-    const adsPaidBookings = paidBookings.filter((b) => b.acquisition_channel === 'google_ads');
+    const adsPaidBookings = paidBookings.filter(
+      (b) => b.acquisition_channel === 'google_ads' || Boolean(b.gclid)
+    );
     const adsPaidCount = adsPaidBookings.length;
     const adsRevenueTTC = round2(
       adsPaidBookings.reduce(
@@ -141,9 +149,14 @@ export async function GET(request: NextRequest) {
         0
       )
     );
+    const organicPaidCount = Math.max(0, paidBookingsCount - adsPaidCount);
+    const organicRevenueTTC = round2(Math.max(0, revenueTTC - adsRevenueTTC));
     const costPerPaidBookingEur = adsPaidCount > 0 && adSpendEur > 0 ? round2(adSpendEur / adsPaidCount) : 0;
 
-    const checkoutCompletionPct = totalBookingsCount > 0 ? round2((paidBookingsCount / totalBookingsCount) * 100) : 0;
+    const genuineUnpaidInPeriod = filterGenuineUnpaidBookings(bookings);
+    const effectiveAttemptsCount = paidBookingsCount + genuineUnpaidInPeriod.length;
+    const checkoutCompletionPct =
+      effectiveAttemptsCount > 0 ? round2((paidBookingsCount / effectiveAttemptsCount) * 100) : 0;
     const conversionRatePct =
       filterChannel === 'google_ads' && clicks > 0
         ? round2((adsPaidCount / clicks) * 100)
@@ -193,11 +206,15 @@ export async function GET(request: NextRequest) {
       refundedTTC,
       stripeFeesEur,
       netCollectedEur,
-      totalBookingsCount,
+      totalBookingsCount: effectiveAttemptsCount,
       paidBookingsCount,
-      abandonedCheckoutsCount: bookings.filter((b) => ['expired', 'checkout_started', 'failed'].includes(b.payment_status)).length,
+      abandonedCheckoutsCount: genuineUnpaidInPeriod.length,
       avgBasketTTC,
       adSpendEur,
+      adsPaidCount,
+      adsRevenueTTC,
+      organicPaidCount,
+      organicRevenueTTC,
       impressions,
       clicks,
       cpcEur,
@@ -230,7 +247,6 @@ export async function GET(request: NextRequest) {
     periodTargetTTC > 0 ? Math.round((currentKpis.revenueTTC / periodTargetTTC) * 1000) / 10 : 0;
 
   // Prévision de chiffre d'affaires fin de mois (basée sur le mois en cours)
-  const monthStart = `${currentMonthKey}-01`;
   const daysInCurrMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const dayOfMonth = Math.max(1, now.getDate());
   const thisMonthPaidBookings = allBookings.filter(
@@ -307,6 +323,53 @@ export async function GET(request: NextRequest) {
   funnelCounts[8] = currentBookings.filter((b) => b.intervention_status === 'completed').length;
   funnelCounts[9] = currentBookings.filter((b) => b.payment_status === 'refunded' || b.intervention_status === 'cancelled').length;
 
+  // Vrais paniers non payés récents (60 derniers jours) à rappeler, débarrassés des clients ayant payé peu après
+  const sixtyDaysAgo = new Date(Date.now() - 60 * 86400 * 1000).toISOString().slice(0, 10);
+  const recentGenuineUnpaid = filterGenuineUnpaidBookings(allBookings)
+    .filter((b) => String(b.booked_at || '').slice(0, 10) >= sixtyDaysAgo && matchesFilters(b))
+    .slice(0, 12)
+    .map((b) => ({
+      id: b.id,
+      clientName: b.client_name || 'Client',
+      clientPhone: b.client_phone || null,
+      clientEmail: b.client_email || null,
+      clientCity: b.client_city || null,
+      clientPostalCode: b.client_postal_code || null,
+      serviceName: b.service_name || b.service_id,
+      composition: b.composition || null,
+      amountQuotedTtc: Number(b.amount_quoted_ttc || 0),
+      scheduledDate: b.scheduled_date || null,
+      timeSlot: b.time_slot || null,
+      bookedAt: b.booked_at,
+      isFromAds: b.acquisition_channel === 'google_ads' || Boolean(b.gclid),
+    }));
+
+  // Vraies demandes de contact locales récentes (en filtrant spams robots aléatoires et hors zone Paris)
+  const rawLeads = leadsRes.data || [];
+  let spamFilteredCount = 0;
+  const localContactLeads = rawLeads
+    .filter((l) => {
+      if (l.status === 'payé' || l.status === 'archived') return false;
+      const cls = classifyContactLead(l);
+      if (cls.isBotSpam || cls.isOutOfZone) {
+        spamFilteredCount++;
+        return false;
+      }
+      return String(l.created_at || '').slice(0, 10) >= sixtyDaysAgo;
+    })
+    .slice(0, 8)
+    .map((l) => ({
+      id: l.id,
+      fullName: l.full_name,
+      phone: l.phone || null,
+      email: l.email || null,
+      city: l.city || null,
+      serviceType: l.service_type || null,
+      message: l.message || null,
+      status: l.status || 'new',
+      createdAt: l.created_at,
+    }));
+
   const response = NextResponse.json({
     filters: { from, to, prevFrom, prevTo, filterService, filterChannel, filterCity, filterCampaign },
     kpis: {
@@ -318,6 +381,11 @@ export async function GET(request: NextRequest) {
       isForecastEstimate: true,
     },
     previousKpis,
+    actionableFollowUps: {
+      unpaidBookings: recentGenuineUnpaid,
+      localContactLeads,
+      spamFilteredCount,
+    },
     goals,
     settings,
     breakdownByService: Object.values(byServiceMap).sort((a, b) => b.revenueTTC - a.revenueTTC),

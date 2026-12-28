@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedAdminCookies, logAdminAudit, verifyAdminRequest } from '@/lib/admin-auth';
 import { computeInterventionProfitability } from '@/lib/acquisition-math';
+import { deduplicateHistoricalBookings } from '@/lib/booking-cleaners';
 
 export async function GET() {
   const ctx = await verifyAdminRequest();
@@ -18,7 +19,7 @@ export async function GET() {
     default_fuel_cost_per_km_eur: 0.32,
   };
   const serviceCosts = costsRes.data || [];
-  const paidBookings = bookingsRes.data || [];
+  const paidBookings = deduplicateHistoricalBookings(bookingsRes.data || []);
   const adsRows = adsRes.data || [];
 
   // Dépense Ads réelle par service_id

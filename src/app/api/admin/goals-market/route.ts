@@ -5,6 +5,7 @@ import {
   logAdminAudit,
   verifyAdminRequest,
 } from '@/lib/admin-auth';
+import { deduplicateHistoricalBookings } from '@/lib/booking-cleaners';
 
 export async function GET() {
   const ctx = await verifyAdminRequest();
@@ -13,11 +14,11 @@ export async function GET() {
   const [goalsRes, kwRes, bookingsRes, oauthRes] = await Promise.all([
     ctx.db.from('am_monthly_goals').select('*').order('month_key', { ascending: true }),
     ctx.db.from('am_market_keywords').select('*').order('is_estimated', { ascending: true }).order('jan_searches', { ascending: false }),
-    ctx.db.from('am_bookings').select('amount_paid_ttc, amount_refunded_ttc, payment_status, booked_at, service_id'),
+    ctx.db.from('am_bookings').select('amount_paid_ttc, amount_refunded_ttc, payment_status, booked_at, service_id, acquisition_channel'),
     ctx.db.from('am_oauth_connections').select('*').eq('provider', 'google_ads').maybeSingle(),
   ]);
 
-  const bookings = bookingsRes.data || [];
+  const bookings = deduplicateHistoricalBookings(bookingsRes.data || []);
   const paid = bookings.filter((b) => ['paid', 'partially_refunded'].includes(b.payment_status));
   const totalNetPaidTTC = paid.reduce(
     (a, b) => a + Math.max(0, Number(b.amount_paid_ttc || 0) - Number(b.amount_refunded_ttc || 0)),

@@ -9,6 +9,7 @@ import {
   verifyAdminRequest,
 } from '@/lib/admin-auth';
 import { backfillPendingGoogleAdsConversions } from '@/lib/google-conversions-server';
+import { filterGenuineUnpaidBookings } from '@/lib/booking-cleaners';
 
 const DEFAULT_NEGATIVE_KEYWORDS = [
   'gratuit',
@@ -517,23 +518,22 @@ async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[
     adsConversionTxId: b.ads_conversion_tx_id || null,
   }));
   const pendingConversionsUploadCount = paidBookingsRaw.filter((b) => !b.ads_conversion_sent_at).length;
-  const pendingCheckouts = bookings
-    .filter((b) => b.payment_status === 'checkout_started' || b.payment_status === 'expired')
-    .map((b) => ({
-      id: b.id,
-      clientName: b.client_name,
-      clientCity: b.client_city,
-      clientPostalCode: b.client_postal_code,
-      hasPhone: Boolean(b.client_phone && String(b.client_phone).trim().length > 0),
-      clientPhone: b.client_phone || null,
-      serviceName: b.service_name,
-      composition: b.composition,
-      amountQuotedTtc: Number(b.amount_quoted_ttc || 0),
-      paymentStatus: b.payment_status,
-      scheduledDate: b.scheduled_date,
-      timeSlot: b.time_slot,
-      bookedAt: b.booked_at,
-    }));
+  const genuineUnpaidAds = filterGenuineUnpaidBookings(bookings);
+  const pendingCheckouts = genuineUnpaidAds.map((b) => ({
+    id: b.id,
+    clientName: b.client_name,
+    clientCity: b.client_city,
+    clientPostalCode: b.client_postal_code,
+    hasPhone: Boolean(b.client_phone && String(b.client_phone).trim().length > 0),
+    clientPhone: b.client_phone || null,
+    serviceName: b.service_name,
+    composition: b.composition,
+    amountQuotedTtc: Number(b.amount_quoted_ttc || 0),
+    paymentStatus: b.payment_status,
+    scheduledDate: b.scheduled_date,
+    timeSlot: b.time_slot,
+    bookedAt: b.booked_at,
+  }));
 
   return {
     uniqueVisitors: allVisitors.size,
@@ -749,6 +749,9 @@ export async function GET() {
   const storedScopes = Array.isArray(oauthCheck?.scopes) ? oauthCheck.scopes.join(' ') : '';
   let missingDataManagerScope =
     oauthCheck?.status === 'connected' && !storedScopes.includes('datamanager');
+  let dataManagerApiNotEnabled = false;
+  let dataManagerEnableUrl: string | null = null;
+  let conversionUploadError: string | null = null;
   let tokenExpired = false;
   let lastSyncError: string | null = null;
   let liveSearchTerms: LiveSearchTermRow[] = [];
@@ -766,6 +769,13 @@ export async function GET() {
         if (!missingDataManagerScope) {
           const bf = await backfillPendingGoogleAdsConversions();
           if (bf.missingScope) missingDataManagerScope = true;
+          if (bf.apiNotEnabled) {
+            dataManagerApiNotEnabled = true;
+            dataManagerEnableUrl = bf.enableApiUrl;
+          }
+          if (bf.attempted > 0 && bf.sent < bf.attempted && bf.firstErrorDetail) {
+            conversionUploadError = bf.firstErrorDetail;
+          }
         }
         if (Date.now() - lastSyncTs >= AUTO_SYNC_INTERVAL_MS) {
           const syncRes = await syncGoogleAdsMetricsNow(ctx.db, diag.auth);
@@ -813,6 +823,9 @@ export async function GET() {
     syncHealth: {
       tokenExpired,
       missingDataManagerScope,
+      dataManagerApiNotEnabled,
+      dataManagerEnableUrl,
+      conversionUploadError,
       staleSyncHours,
       lastSyncError,
       canOneClickReconnect: Boolean(oauthRes.data?.oauth_client_id),
@@ -937,9 +950,37 @@ export async function POST(request: NextRequest) {
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'BACKFILL_ADS_CONVERSIONS', 'am_bookings', null, {
       attempted: bf.attempted,
       sent: bf.sent,
+      apiNotEnabled: bf.apiNotEnabled,
+      firstErrorDetail: bf.firstErrorDetail,
     });
+    if (bf.apiNotEnabled) {
+      return NextResponse.json(
+        {
+          error:
+            'L’API Google Data Manager n’est pas encore activée dans votre Google Cloud (projet airgenergie-calendar). Cliquez sur le lien « Activer Data Manager API dans Google Cloud » puis réessayez.',
+          apiNotEnabled: true,
+          enableApiUrl: bf.enableApiUrl,
+        },
+        { status: 400 }
+      );
+    }
+    if (bf.attempted > 0 && bf.sent === 0 && bf.firstErrorDetail) {
+      return NextResponse.json(
+        {
+          error: `Google a refusé la remontée : ${bf.firstErrorDetail}`,
+          attempted: bf.attempted,
+          sent: 0,
+        },
+        { status: 400 }
+      );
+    }
     return applyRefreshedAdminCookies(
-      NextResponse.json({ ok: true, attempted: bf.attempted, sent: bf.sent }),
+      NextResponse.json({
+        ok: true,
+        attempted: bf.attempted,
+        sent: bf.sent,
+        firstErrorDetail: bf.firstErrorDetail,
+      }),
       ctx
     );
   }
