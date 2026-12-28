@@ -126,6 +126,35 @@ interface AdsSiteStats {
   newUrlVisits: number;
 }
 
+interface OfficialGoogleForecast {
+  fetchedAt: string;
+  geoLabel: string;
+  campaignName: string;
+  dailyBudgetEur: number;
+  maxCpcEur: number;
+  keywordsCount: number;
+  currentImpressionSharePct: number | null;
+  lostByBudgetPct: number | null;
+  lostByRankPct: number | null;
+  jan2027Forecast: {
+    impressions: number | null;
+    clicks: number | null;
+    costEur: number | null;
+    avgCpcEur: number | null;
+    ctrPct: number | null;
+  } | null;
+  historicalMarketVolumes13: {
+    december: number;
+    january: number;
+    february: number;
+    march: number;
+    april: number;
+    janVsDecPct: number | null;
+    topKeywords: Array<{ keyword: string; dec: number; jan: number; feb: number; mar: number; apr: number }>;
+  } | null;
+  apiNote?: string | null;
+}
+
 interface SyncHealthState {
   tokenExpired: boolean;
   missingDataManagerScope?: boolean;
@@ -167,6 +196,7 @@ function GoogleAdsContent() {
   const [proposals, setProposals] = useState<ProposalRow[]>([]);
   const [metrics, setMetrics] = useState<AdsMetricRow[]>([]);
   const [searchTerms, setSearchTerms] = useState<SearchTermRow[]>([]);
+  const [googleForecast, setGoogleForecast] = useState<OfficialGoogleForecast | null>(null);
   const [adsSiteStats, setAdsSiteStats] = useState<AdsSiteStats | null>(null);
   const [syncHealth, setSyncHealth] = useState<SyncHealthState>({
     tokenExpired: false,
@@ -220,6 +250,7 @@ function GoogleAdsContent() {
       setProposals(json.proposals || []);
       setMetrics(json.metrics || []);
       setSearchTerms(json.searchTerms || []);
+      setGoogleForecast(json.googleForecast || null);
       setAdsSiteStats(json.adsSiteStats || null);
       if (json.syncHealth) {
         setSyncHealth(json.syncHealth);
@@ -1200,6 +1231,86 @@ function GoogleAdsContent() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* PRÉVISIONS OFFICIELLES GOOGLE ADS — JANVIER 2027 (0 % ESTIMATION INTERNE) */}
+              {googleForecast && (
+                <div style={{ marginTop: '1.25rem', paddingTop: '1.15rem', borderTop: '1px solid #E2E8F0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0F172A' }}>
+                      📈 Prévisions Officielles Google Ads — Janvier 2027 (Moteur Google sur vos {googleForecast.keywordsCount} mots-clés actifs)
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                      Zone : <strong>{googleForecast.geoLabel}</strong> • Budget simulé : {googleForecast.dailyBudgetEur} €/j (CPC max {googleForecast.maxCpcEur} €)
+                      {googleForecast.currentImpressionSharePct !== null
+                        ? ` • Part d’impressions actuelle : ${googleForecast.currentImpressionSharePct} %`
+                        : ''}
+                    </div>
+                  </div>
+
+                  {googleForecast.jan2027Forecast ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem', marginBottom: '0.9rem' }}>
+                      <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '0.7rem', padding: '0.65rem 0.75rem' }}>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1E40AF' }}>Clics prévus Janv. 2027</div>
+                        <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#0091DA', marginTop: '0.15rem' }}>
+                          {googleForecast.jan2027Forecast.clicks !== null ? `${googleForecast.jan2027Forecast.clicks} clics` : '—'}
+                        </div>
+                      </div>
+                      <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.65rem 0.75rem' }}>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Impressions prévues</div>
+                        <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#0F172A', marginTop: '0.15rem' }}>
+                          {googleForecast.jan2027Forecast.impressions !== null
+                            ? googleForecast.jan2027Forecast.impressions.toLocaleString('fr-FR')
+                            : '—'}
+                        </div>
+                      </div>
+                      <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.65rem 0.75rem' }}>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Dépense prévue Janvier</div>
+                        <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#0F172A', marginTop: '0.15rem' }}>
+                          {googleForecast.jan2027Forecast.costEur !== null ? `${googleForecast.jan2027Forecast.costEur.toFixed(2)} €` : '—'}
+                        </div>
+                      </div>
+                      <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.65rem 0.75rem' }}>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>CPC moyen prévu Google</div>
+                        <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#0F172A', marginTop: '0.15rem' }}>
+                          {googleForecast.jan2027Forecast.avgCpcEur !== null ? `${googleForecast.jan2027Forecast.avgCpcEur.toFixed(2)} €` : '—'}
+                        </div>
+                      </div>
+                    </div>
+                  ) : googleForecast.apiNote ? (
+                    <div style={{ fontSize: '0.79rem', color: '#92400E', background: '#FFFBEB', padding: '0.6rem 0.85rem', borderRadius: '0.6rem', marginBottom: '0.75rem' }}>
+                      Note API Prévisions Google : {googleForecast.apiNote}
+                    </div>
+                  ) : null}
+
+                  {googleForecast.historicalMarketVolumes13 && (
+                    <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.75rem', padding: '0.8rem 0.95rem', fontSize: '0.8rem' }}>
+                      <div style={{ fontWeight: 800, color: '#0F172A', marginBottom: '0.45rem' }}>
+                        📊 Volumes de recherches officiels Google ({googleForecast.geoLabel}) — Saisonnalité réelle du marché :
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.9rem', flexWrap: 'wrap', color: '#334155', marginBottom: '0.5rem' }}>
+                        <span>Décembre : <strong>{googleForecast.historicalMarketVolumes13.december.toLocaleString('fr-FR')}</strong> rech.</span>
+                        <span>
+                          Janvier : <strong>{googleForecast.historicalMarketVolumes13.january.toLocaleString('fr-FR')}</strong> rech.
+                          {googleForecast.historicalMarketVolumes13.janVsDecPct !== null && (
+                            <strong
+                              style={{
+                                marginLeft: '0.35rem',
+                                color: googleForecast.historicalMarketVolumes13.janVsDecPct >= 0 ? '#059669' : '#DC2626',
+                              }}
+                            >
+                              ({googleForecast.historicalMarketVolumes13.janVsDecPct >= 0 ? '+' : ''}
+                              {googleForecast.historicalMarketVolumes13.janVsDecPct} % vs Déc.)
+                            </strong>
+                          )}
+                        </span>
+                        <span>Février : <strong>{googleForecast.historicalMarketVolumes13.february.toLocaleString('fr-FR')}</strong> rech.</span>
+                        <span>Mars : <strong>{googleForecast.historicalMarketVolumes13.march.toLocaleString('fr-FR')}</strong> rech.</span>
+                        <span>Avril : <strong>{googleForecast.historicalMarketVolumes13.april.toLocaleString('fr-FR')}</strong> rech.</span>
+                      </div>
                     </div>
                   )}
                 </div>

@@ -452,6 +452,363 @@ async function fetchLiveSearchTerms(adsAuth: GoogleAdsAuthContext): Promise<Live
   }
 }
 
+interface OfficialGoogleForecast {
+  fetchedAt: string;
+  geoLabel: string;
+  geoResource: string;
+  campaignName: string;
+  dailyBudgetEur: number;
+  maxCpcEur: number;
+  keywordsCount: number;
+  currentImpressionSharePct: number | null;
+  lostByBudgetPct: number | null;
+  lostByRankPct: number | null;
+  jan2027Forecast: {
+    impressions: number | null;
+    clicks: number | null;
+    costEur: number | null;
+    avgCpcEur: number | null;
+    ctrPct: number | null;
+  } | null;
+  historicalMarketVolumes13: {
+    december: number;
+    january: number;
+    february: number;
+    march: number;
+    april: number;
+    janVsDecPct: number | null;
+    topKeywords: Array<{ keyword: string; dec: number; jan: number; feb: number; mar: number; apr: number }>;
+  } | null;
+  apiNote?: string | null;
+}
+
+async function fetchOfficialGoogleCampaignForecast(
+  db: Parameters<typeof logAdminAudit>[0],
+  adsAuth: GoogleAdsAuthContext,
+  forceRefresh = false
+): Promise<OfficialGoogleForecast | null> {
+  if (!forceRefresh) {
+    const { data: cached } = await db
+      .from('am_crm_cache')
+      .select('payload, updated_at')
+      .eq('cache_key', 'google_ads_jan2027_forecast')
+      .maybeSingle();
+    if (cached?.payload && cached.updated_at) {
+      const ageMs = Date.now() - new Date(cached.updated_at).getTime();
+      if (ageMs < 6 * 3600 * 1000) {
+        return cached.payload as OfficialGoogleForecast;
+      }
+    }
+  }
+
+  const headers = {
+    Authorization: `Bearer ${adsAuth.accessToken}`,
+    'Content-Type': 'application/json',
+    'x-goog-user-project': adsAuth.projectId,
+  };
+  const baseUrl = `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}`;
+
+  try {
+    // 1. Lire la campagne active, sa part d'impressions réelle 30j, ses mots-clés actifs et le code géo Bouches-du-Rhône
+    const [campSearchRes, kwSearchRes, geoSearchRes] = await Promise.all([
+      fetch(`${baseUrl}/googleAds:search`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: `
+            SELECT
+              campaign.id,
+              campaign.name,
+              campaign_budget.amount_micros,
+              metrics.search_impression_share,
+              metrics.search_budget_lost_impression_share,
+              metrics.search_rank_lost_impression_share
+            FROM campaign
+            WHERE campaign.status = 'ENABLED'
+              AND campaign.advertising_channel_type = 'SEARCH'
+              AND segments.date DURING LAST_30_DAYS
+            LIMIT 5
+          `,
+        }),
+      }),
+      fetch(`${baseUrl}/googleAds:search`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: `
+            SELECT
+              ad_group.cpc_bid_micros,
+              ad_group_criterion.keyword.text,
+              ad_group_criterion.keyword.match_type
+            FROM ad_group_criterion
+            WHERE campaign.status = 'ENABLED'
+              AND campaign.advertising_channel_type = 'SEARCH'
+              AND ad_group_criterion.type = 'KEYWORD'
+              AND ad_group_criterion.status = 'ENABLED'
+            LIMIT 250
+          `,
+        }),
+      }),
+      fetch(`${baseUrl}/googleAds:search`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: `
+            SELECT
+              geo_target_constant.resource_name,
+              geo_target_constant.name,
+              geo_target_constant.canonical_name,
+              geo_target_constant.target_type
+            FROM geo_target_constant
+            WHERE geo_target_constant.country_code = 'FR'
+              AND geo_target_constant.status = 'ENABLED'
+              AND geo_target_constant.name LIKE '%Bouches%'
+            LIMIT 5
+          `,
+        }),
+      }),
+    ]);
+
+    let campaignName = 'Campagne Search Active';
+    let dailyBudgetMicros = 16_000_000;
+    let currentImpressionSharePct: number | null = null;
+    let lostByBudgetPct: number | null = null;
+    let lostByRankPct: number | null = null;
+
+    if (campSearchRes.ok) {
+      const cj = await campSearchRes.json();
+      const first = cj.results?.[0];
+      if (first) {
+        campaignName = String(first.campaign?.name || campaignName);
+        if (first.campaignBudget?.amountMicros) {
+          dailyBudgetMicros = Number(first.campaignBudget.amountMicros);
+        }
+        if (first.metrics?.searchImpressionShare != null) {
+          currentImpressionSharePct = Math.round(Number(first.metrics.searchImpressionShare) * 1000) / 10;
+        }
+        if (first.metrics?.searchBudgetLostImpressionShare != null) {
+          lostByBudgetPct = Math.round(Number(first.metrics.searchBudgetLostImpressionShare) * 1000) / 10;
+        }
+        if (first.metrics?.searchRankLostImpressionShare != null) {
+          lostByRankPct = Math.round(Number(first.metrics.searchRankLostImpressionShare) * 1000) / 10;
+        }
+      }
+    }
+
+    let maxCpcMicros = 2_000_000;
+    const activeKeywords: Array<{ text: string; matchType: 'EXACT' | 'PHRASE' | 'BROAD' }> = [];
+    const uniqueKwTexts = new Set<string>();
+
+    if (kwSearchRes.ok) {
+      const kj = await kwSearchRes.json();
+      for (const r of kj.results || []) {
+        if (r.adGroup?.cpcBidMicros && Number(r.adGroup.cpcBidMicros) > 0) {
+          maxCpcMicros = Number(r.adGroup.cpcBidMicros);
+        }
+        const txt = String(r.adGroupCriterion?.keyword?.text || '').trim();
+        const mtRaw = String(r.adGroupCriterion?.keyword?.matchType || 'PHRASE');
+        const mt: 'EXACT' | 'PHRASE' | 'BROAD' =
+          mtRaw === 'EXACT' ? 'EXACT' : mtRaw === 'BROAD' ? 'BROAD' : 'PHRASE';
+        if (txt) {
+          activeKeywords.push({ text: txt, matchType: mt });
+          uniqueKwTexts.add(txt.toLowerCase());
+        }
+      }
+    }
+
+    if (activeKeywords.length === 0) {
+      const fallbackKws = [
+        'entretien climatisation',
+        'nettoyage climatisation',
+        'entretien clim miramas',
+        'entretien clim salon de provence',
+        'entretien clim aix en provence',
+        'desinfection climatisation',
+      ];
+      for (const fk of fallbackKws) {
+        activeKeywords.push({ text: fk, matchType: 'PHRASE' });
+        uniqueKwTexts.add(fk);
+      }
+    }
+
+    let geoResource = 'geoTargetConstants/2250';
+    let geoLabel = 'France';
+    if (geoSearchRes.ok) {
+      const gj = await geoSearchRes.json();
+      const dept = (gj.results || []).find((x: { geoTargetConstant?: { name?: string } }) =>
+        String(x.geoTargetConstant?.name || '').toLowerCase().includes('bouches')
+      );
+      if (dept?.geoTargetConstant?.resourceName) {
+        geoResource = String(dept.geoTargetConstant.resourceName);
+        geoLabel = String(dept.geoTargetConstant.canonicalName || dept.geoTargetConstant.name || 'Bouches-du-Rhône (13)');
+      }
+    }
+
+    // 2. Appel officiel Google Ads Forecast pour Janvier 2027 (2027-01-01 -> 2027-01-31)
+    let jan2027Forecast: OfficialGoogleForecast['jan2027Forecast'] = null;
+    let apiNote: string | null = null;
+
+    const buildForecastBody = (useMaximizeClicks: boolean) => ({
+      campaign: {
+        geoTargetConstants: [geoResource],
+        languageConstants: ['languageConstants/1002'],
+        biddingStrategy: useMaximizeClicks
+          ? {
+              maximizeClicksBiddingStrategy: {
+                dailyTargetSpendMicros: String(dailyBudgetMicros),
+                maxCpcBidCeilingMicros: String(maxCpcMicros),
+              },
+            }
+          : {
+              manualCpcBiddingStrategy: {
+                dailyBudgetMicros: String(dailyBudgetMicros),
+                maxCpcBidMicros: String(maxCpcMicros),
+              },
+            },
+        adGroups: [
+          {
+            keywords: activeKeywords.slice(0, 200),
+          },
+        ],
+      },
+      forecastPeriod: {
+        startDate: '2027-01-01',
+        endDate: '2027-01-31',
+      },
+    });
+
+    let fcRes = await fetch(`${baseUrl}:generateKeywordForecastMetrics`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(buildForecastBody(true)),
+    });
+    if (!fcRes.ok) {
+      fcRes = await fetch(`${baseUrl}:generateKeywordForecastMetrics`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(buildForecastBody(false)),
+      });
+    }
+
+    if (fcRes.ok) {
+      const fcJson = await fcRes.json();
+      const m = fcJson.campaignForecastMetrics || {};
+      const impr = m.impressions != null ? Math.round(Number(m.impressions)) : null;
+      const clicks = m.clicks != null ? Math.round(Number(m.clicks) * 10) / 10 : null;
+      const costEur = m.costMicros != null ? Math.round((Number(m.costMicros) / 1e6) * 100) / 100 : null;
+      const avgCpcEur = m.averageCpcMicros != null ? Math.round((Number(m.averageCpcMicros) / 1e6) * 100) / 100 : null;
+      const ctrPct =
+        m.clickThroughRate != null
+          ? Math.round(Number(m.clickThroughRate) * 10000) / 100
+          : impr && clicks
+            ? Math.round((clicks / impr) * 10000) / 100
+            : null;
+      jan2027Forecast = { impressions: impr, clicks, costEur, avgCpcEur, ctrPct };
+    } else {
+      apiNote = extractGoogleAdsError(await fcRes.text());
+    }
+
+    // 3. Appel officiel Google Historical Metrics dans le 13 (Décembre réel vs Janvier réel -> Avril)
+    let historicalMarketVolumes13: OfficialGoogleForecast['historicalMarketVolumes13'] = null;
+    const histKeywords = Array.from(
+      new Set([
+        ...Array.from(uniqueKwTexts).slice(0, 40),
+        'entretien climatisation',
+        'nettoyage climatisation',
+        'depannage climatisation',
+        'entretien climatisation gainable',
+      ])
+    ).slice(0, 45);
+
+    const histRes = await fetch(`${baseUrl}:generateKeywordHistoricalMetrics`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        keywords: histKeywords,
+        language: 'languageConstants/1002',
+        geoTargetConstants: [geoResource],
+        keywordPlanNetwork: 'GOOGLE_SEARCH',
+      }),
+    });
+
+    if (histRes.ok) {
+      const hj = await histRes.json();
+      let sumDec = 0;
+      let sumJan = 0;
+      let sumFeb = 0;
+      let sumMar = 0;
+      let sumApr = 0;
+      const kwRows: Array<{ keyword: string; dec: number; jan: number; feb: number; mar: number; apr: number }> = [];
+
+      for (const item of hj.results || []) {
+        const vols: Array<{ month?: string; year?: string | number; monthlySearches?: string | number }> =
+          item.keywordMetrics?.monthlySearchVolumes || [];
+        const latestMonthVal = (mName: string) => {
+          const matches = vols.filter((v) => v.month === mName);
+          const last = matches[matches.length - 1];
+          return last ? Number(last.monthlySearches || 0) : 0;
+        };
+        const dec = latestMonthVal('DECEMBER');
+        const jan = latestMonthVal('JANUARY');
+        const feb = latestMonthVal('FEBRUARY');
+        const mar = latestMonthVal('MARCH');
+        const apr = latestMonthVal('APRIL');
+        sumDec += dec;
+        sumJan += jan;
+        sumFeb += feb;
+        sumMar += mar;
+        sumApr += apr;
+        if (dec + jan + feb + mar + apr > 0) {
+          kwRows.push({ keyword: String(item.text || ''), dec, jan, feb, mar, apr });
+        }
+      }
+
+      kwRows.sort((a, b) => b.jan + b.dec - (a.jan + a.dec));
+      const janVsDecPct = sumDec > 0 ? Math.round(((sumJan - sumDec) / sumDec) * 1000) / 10 : null;
+
+      historicalMarketVolumes13 = {
+        december: sumDec,
+        january: sumJan,
+        february: sumFeb,
+        march: sumMar,
+        april: sumApr,
+        janVsDecPct,
+        topKeywords: kwRows.slice(0, 10),
+      };
+    }
+
+    const result: OfficialGoogleForecast = {
+      fetchedAt: new Date().toISOString(),
+      geoLabel,
+      geoResource,
+      campaignName,
+      dailyBudgetEur: Math.round((dailyBudgetMicros / 1e6) * 100) / 100,
+      maxCpcEur: Math.round((maxCpcMicros / 1e6) * 100) / 100,
+      keywordsCount: activeKeywords.length,
+      currentImpressionSharePct,
+      lostByBudgetPct,
+      lostByRankPct,
+      jan2027Forecast,
+      historicalMarketVolumes13,
+      apiNote,
+    };
+
+    await db.from('am_crm_cache').upsert(
+      {
+        cache_key: 'google_ads_jan2027_forecast',
+        payload: result as unknown as Record<string, unknown>,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'cache_key' }
+    );
+
+    return result;
+  } catch (e) {
+    console.warn('[GoogleAdsForecast] Error:', e);
+    return null;
+  }
+}
+
 async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[0]) {
   const thirtyDaysAgoIso = new Date(Date.now() - 30 * 86400000).toISOString();
   const [funnelRes, bookingsRes] = await Promise.all([
@@ -755,6 +1112,7 @@ export async function GET() {
   let tokenExpired = false;
   let lastSyncError: string | null = null;
   let liveSearchTerms: LiveSearchTermRow[] = [];
+  let googleForecast: OfficialGoogleForecast | null = null;
 
   if (oauthCheck?.status === 'connected') {
     const lastSyncTs = oauthCheck.last_synced_at ? new Date(oauthCheck.last_synced_at).getTime() : 0;
@@ -783,7 +1141,12 @@ export async function GET() {
             lastSyncError = syncRes.error;
           }
         }
-        liveSearchTerms = await fetchLiveSearchTerms(diag.auth);
+        const [stRes, fcRes] = await Promise.all([
+          fetchLiveSearchTerms(diag.auth),
+          fetchOfficialGoogleCampaignForecast(ctx.db, diag.auth, false),
+        ]);
+        liveSearchTerms = stRes;
+        googleForecast = fcRes;
       }
     } catch (e) {
       lastSyncError = e instanceof Error ? e.message : 'Erreur temporaire de connexion Google Ads';
@@ -819,6 +1182,7 @@ export async function GET() {
     unprofitableAlerts,
     proposals: proposalsRes.data || [],
     searchTerms: liveSearchTerms,
+    googleForecast,
     adsSiteStats,
     syncHealth: {
       tokenExpired,
@@ -915,6 +1279,7 @@ export async function POST(request: NextRequest) {
     if (!syncRes.ok) {
       return NextResponse.json({ error: syncRes.error || 'Erreur API Google Ads' }, { status: 400 });
     }
+    await fetchOfficialGoogleCampaignForecast(ctx.db, adsAuth, true);
 
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SYNC_GOOGLE_ADS_LIVE', 'am_ads_metrics_daily', null, {
       syncedRows: syncRes.syncedRows,
