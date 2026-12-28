@@ -32,6 +32,9 @@ declare global {
   interface Window {
     dataLayer?: Record<string, unknown>[];
     gtag?: (...args: unknown[]) => void;
+    fbq?: (...args: unknown[]) => void;
+    __airgGoogleAdsTagId?: string;
+    __airgGoogleAdsDevisLabel?: string;
   }
 }
 
@@ -80,6 +83,9 @@ export function saveConsentState(consent: { analytics: boolean; ads: boolean }):
       window.gtag('consent', 'update', updatePayload);
     } else {
       window.dataLayer.push({ event: 'consent_update', ...updatePayload });
+    }
+    if (typeof window.fbq === 'function') {
+      window.fbq('consent', state.ads ? 'grant' : 'revoke');
     }
   }
   return state;
@@ -181,16 +187,25 @@ export function captureAndGetAttribution(): StoredAttribution {
   return next;
 }
 
+export type FunnelStepName =
+  | 'page_view'
+  | 'view_service'
+  | 'click_phone'
+  | 'click_google_reviews'
+  | 'click_gainable_badge'
+  | 'devis_step_property'
+  | 'devis_step_surface'
+  | 'devis_step_system'
+  | 'begin_booking'
+  | 'select_slot'
+  | 'begin_checkout'
+  | 'payment_confirmed'
+  | 'booking_validated'
+  | 'devis_rdv_confirmed';
+
 export async function trackFunnelStep(params: {
-  stepNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  stepName:
-    | 'page_view'
-    | 'view_service'
-    | 'begin_booking'
-    | 'select_slot'
-    | 'begin_checkout'
-    | 'payment_confirmed'
-    | 'booking_validated';
+  stepNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  stepName: FunnelStepName;
   serviceId?: string;
   valueEur?: number;
   transactionId?: string;
@@ -200,7 +215,7 @@ export async function trackFunnelStep(params: {
   const consent = getStoredConsent();
   const deviceType = window.innerWidth < 768 ? 'mobile' : window.innerWidth < 1024 ? 'tablet' : 'desktop';
 
-  // Anti-doublon client strict pour la conversion purchase (transaction_id)
+  // Anti-doublon client strict pour la conversion purchase ou RDV devis (transaction_id)
   if (params.transactionId) {
     try {
       const dedupKey = `airg_conv_sent_${params.transactionId}`;
@@ -214,17 +229,65 @@ export async function trackFunnelStep(params: {
     } catch {}
   }
 
+  const dlEventName =
+    params.stepName === 'payment_confirmed'
+      ? 'purchase'
+      : params.stepName === 'devis_rdv_confirmed'
+        ? 'generate_lead'
+        : params.stepName;
+
   // Push DataLayer (GTM / GA4 / Google Ads Consent Mode v2)
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push({
-    event: params.stepName === 'payment_confirmed' ? 'purchase' : params.stepName,
+    event: dlEventName,
     funnel_step: params.stepNumber,
+    step_name: params.stepName,
     service_id: params.serviceId || undefined,
+    page_path: window.location.pathname,
     value: params.valueEur ?? undefined,
     currency: params.valueEur !== undefined ? 'EUR' : undefined,
     transaction_id: params.transactionId || undefined,
     acquisition_channel: attr.acquisitionChannel,
   });
+
+  // Envoi direct gtag (GA4 + Google Ads Tag AW-...) si chargé
+  if (typeof window.gtag === 'function') {
+    window.gtag('event', dlEventName, {
+      event_category: params.serviceId === 'devis' ? 'landing_devis_clim' : 'booking_funnel',
+      service_id: params.serviceId || undefined,
+      page_path: window.location.pathname,
+      value: params.valueEur ?? 0,
+      currency: 'EUR',
+      transaction_id: params.transactionId || undefined,
+    });
+
+    if (
+      params.stepName === 'devis_rdv_confirmed' &&
+      window.__airgGoogleAdsTagId &&
+      window.__airgGoogleAdsDevisLabel
+    ) {
+      window.gtag('event', 'conversion', {
+        send_to: `${window.__airgGoogleAdsTagId}/${window.__airgGoogleAdsDevisLabel}`,
+        value: params.valueEur ?? 0,
+        currency: 'EUR',
+        transaction_id: params.transactionId || undefined,
+      });
+    }
+  }
+
+  // Envoi Meta Pixel (fbq) si configuré et consenti
+  if (typeof window.fbq === 'function' && consent?.ads) {
+    if (params.stepName === 'payment_confirmed') {
+      window.fbq('track', 'Purchase', { value: params.valueEur ?? 0, currency: 'EUR' });
+    } else if (params.stepName === 'devis_rdv_confirmed') {
+      window.fbq('track', 'Schedule', { content_name: 'RDV Devis Installation Clim' });
+      window.fbq('track', 'Lead', { content_name: 'RDV Devis Installation Clim' });
+    } else if (params.stepName === 'click_phone') {
+      window.fbq('track', 'Contact', { content_name: 'Appel Telephonique 0413414901' });
+    } else if (params.stepName === 'click_google_reviews') {
+      window.fbq('trackCustom', 'ClickGoogleReviews', { page_path: window.location.pathname });
+    }
+  }
 
   // Télémétrie interne first-party vers Acquisition Manager
   try {

@@ -14,14 +14,22 @@ export async function GET() {
   const ctx = await verifyAdminRequest();
   if (!ctx) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 });
 
-  const [settingsRes, oauthRes, logsRes] = await Promise.all([
+  const [settingsRes, oauthRes, logsRes, pixelCacheRes] = await Promise.all([
     ctx.db.from('am_settings').select('*').eq('id', 1).single(),
     ctx.db.from('am_oauth_connections').select('provider, account_identifier, status, last_synced_at, updated_at'),
     ctx.db.from('am_audit_logs').select('*').order('created_at', { ascending: false }).limit(40),
+    ctx.db.from('am_crm_cache').select('payload').eq('cache_key', 'public_pixel_config').maybeSingle(),
   ]);
 
+  const pixelPayload = (pixelCacheRes.data?.payload || {}) as Record<string, unknown>;
+
   const res = NextResponse.json({
-    settings: settingsRes.data,
+    settings: {
+      ...(settingsRes.data || {}),
+      google_ads_tag_id: String(pixelPayload.googleAdsTagId || ''),
+      google_ads_devis_label: String(pixelPayload.googleAdsDevisLabel || ''),
+      meta_pixel_id: String(pixelPayload.metaPixelId || ''),
+    },
     oauthConnections: oauthRes.data || [],
     auditLogs: logsRes.data || [],
     envStatus: {
@@ -55,6 +63,9 @@ export async function POST(request: NextRequest) {
       ga4_measurement_id,
       google_ads_customer_id,
       google_ads_conversion_action_id,
+      google_ads_tag_id,
+      google_ads_devis_label,
+      meta_pixel_id,
       gbp_location_id,
       ads_kill_switch,
       automations_enabled,
@@ -79,6 +90,37 @@ export async function POST(request: NextRequest) {
       .eq('id', 1);
 
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+    const { data: prevPixel } = await ctx.db
+      .from('am_crm_cache')
+      .select('payload')
+      .eq('cache_key', 'public_pixel_config')
+      .maybeSingle();
+    const prevObj = (prevPixel?.payload || {}) as Record<string, unknown>;
+
+    await ctx.db.from('am_crm_cache').upsert(
+      {
+        cache_key: 'public_pixel_config',
+        payload: {
+          gtmId: String(gtm_container_id || '').trim(),
+          ga4Id: String(ga4_measurement_id || '').trim(),
+          googleAdsTagId:
+            google_ads_tag_id !== undefined
+              ? String(google_ads_tag_id || '').trim()
+              : String(prevObj.googleAdsTagId || ''),
+          googleAdsDevisLabel:
+            google_ads_devis_label !== undefined
+              ? String(google_ads_devis_label || '').trim()
+              : String(prevObj.googleAdsDevisLabel || ''),
+          metaPixelId:
+            meta_pixel_id !== undefined
+              ? String(meta_pixel_id || '').trim()
+              : String(prevObj.metaPixelId || ''),
+        },
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'cache_key' }
+    );
 
     await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'UPDATE_GLOBAL_SETTINGS', 'am_settings', '1', {
       ads_global_budget_cap_eur,

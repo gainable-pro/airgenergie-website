@@ -5,7 +5,7 @@ import { getPublishedPosts } from '@/lib/blog-public';
 
 export const revalidate = 3600;
 
-const LAST_CONTENT_UPDATE = new Date('2026-12-09T20:00:00Z');
+const LAST_CONTENT_UPDATE = new Date('2026-12-28T03:30:00Z');
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const baseUrl = CANONICAL_DOMAIN;
@@ -14,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const routes: MetadataRoute.Sitemap = [
         { route: '', freq: 'weekly' as const, priority: 1.0 },
         { route: '/reservation-en-ligne/entretien-climatisation-preventive', freq: 'weekly' as const, priority: 0.98 },
+        { route: '/devis-installation-climatisation', freq: 'weekly' as const, priority: 0.97 },
         { route: '/reservation-en-ligne', freq: 'weekly' as const, priority: 0.95 },
         { route: '/entretien', freq: 'monthly' as const, priority: 0.85 },
         { route: '/climatisation', freq: 'monthly' as const, priority: 0.9 },

@@ -11,8 +11,19 @@ import {
   trackFunnelStep,
 } from '@/lib/attribution-client';
 
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || '';
-const GA4_ID = process.env.NEXT_PUBLIC_GA4_ID || '';
+const ENV_GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || '';
+const ENV_GA4_ID = process.env.NEXT_PUBLIC_GA4_ID || '';
+const ENV_ADS_TAG_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_TAG_ID || '';
+const ENV_META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || '';
+
+function resolveServiceSlugFromPath(pathname: string | null): string | undefined {
+  if (!pathname) return undefined;
+  if (pathname.startsWith('/devis-installation-climatisation')) return 'devis';
+  if (pathname.startsWith('/reservation-en-ligne/')) {
+    return pathname.replace('/reservation-en-ligne/', '').split('/')[0] || undefined;
+  }
+  return undefined;
+}
 
 export default function ConsentAndTracking() {
   const pathname = usePathname();
@@ -20,39 +31,102 @@ export default function ConsentAndTracking() {
   const [customizing, setCustomizing] = useState(false);
   const [analyticsOpt, setAnalyticsOpt] = useState(true);
   const [adsOpt, setAdsOpt] = useState(true);
+  const [pixelCfg, setPixelCfg] = useState({
+    gtmId: ENV_GTM_ID,
+    ga4Id: ENV_GA4_ID,
+    googleAdsTagId: ENV_ADS_TAG_ID,
+    googleAdsDevisLabel: '',
+    metaPixelId: ENV_META_PIXEL_ID,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/tracking/config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (!cancelled && cfg) {
+          const nextCfg = {
+            gtmId: cfg.gtmId || ENV_GTM_ID,
+            ga4Id: cfg.ga4Id || ENV_GA4_ID,
+            googleAdsTagId: cfg.googleAdsTagId || ENV_ADS_TAG_ID,
+            googleAdsDevisLabel: cfg.googleAdsDevisLabel || '',
+            metaPixelId: cfg.metaPixelId || ENV_META_PIXEL_ID,
+          };
+          setPixelCfg(nextCfg);
+          if (typeof window !== 'undefined') {
+            window.__airgGoogleAdsTagId = nextCfg.googleAdsTagId;
+            window.__airgGoogleAdsDevisLabel = nextCfg.googleAdsDevisLabel;
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const existing = getStoredConsent();
-    if (!existing) {
-      setShowBanner(true);
-    }
+    const bannerTimer = !existing ? setTimeout(() => setShowBanner(true), 0) : null;
     captureAndGetAttribution();
+    const isLandingOrService =
+      pathname?.startsWith('/reservation-en-ligne/') ||
+      pathname?.startsWith('/devis-installation-climatisation');
     trackFunnelStep({
-      stepNumber: pathname?.startsWith('/reservation-en-ligne/') ? 2 : 1,
-      stepName: pathname?.startsWith('/reservation-en-ligne/') ? 'view_service' : 'page_view',
-      serviceId: pathname?.startsWith('/reservation-en-ligne/')
-        ? pathname.replace('/reservation-en-ligne/', '').split('/')[0]
-        : undefined,
+      stepNumber: isLandingOrService ? 2 : 1,
+      stepName: isLandingOrService ? 'view_service' : 'page_view',
+      serviceId: resolveServiceSlugFromPath(pathname),
     });
+    return () => {
+      if (bannerTimer) clearTimeout(bannerTimer);
+    };
   }, [pathname]);
 
-  // Tracking global de TOUS les clics sur le numéro de téléphone (header, hero, encart orange, footer)
+  // Tracking global temps réel de TOUS les clics sur :
+  // 1) Le numéro de téléphone (tel: ou data-track="click-phone")
+  // 2) Les liens vers la page / fiche Avis Google (share.google, google.com/maps, data-track="click-google-reviews")
+  // 3) Le badge officiel Expert Vérifié Gainable.fr
   useEffect(() => {
-    const onTelClick = (e: MouseEvent) => {
+    const onGlobalInteractionClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
-      const link = target?.closest?.('a[href^="tel:"]') as HTMLAnchorElement | null;
-      if (!link) return;
-      const serviceSlug = pathname?.startsWith('/reservation-en-ligne/')
-        ? pathname.replace('/reservation-en-ligne/', '').split('/')[0]
-        : undefined;
-      trackFunnelStep({
-        stepNumber: 3,
-        stepName: 'click_phone',
-        serviceId: serviceSlug,
-      });
+      if (!target) return;
+      const serviceSlug = resolveServiceSlugFromPath(pathname);
+
+      const telLink = target.closest?.('a[href^="tel:"], [data-track="click-phone"]') as HTMLElement | null;
+      if (telLink) {
+        trackFunnelStep({
+          stepNumber: 3,
+          stepName: 'click_phone',
+          serviceId: serviceSlug,
+        });
+        return;
+      }
+
+      const googleLink = target.closest?.(
+        'a[href*="share.google"], a[href*="google.com/maps"], a[href*="g.page"], a[href*="search.google.com/local"], [data-track="click-google-reviews"]'
+      ) as HTMLElement | null;
+      if (googleLink) {
+        trackFunnelStep({
+          stepNumber: 3,
+          stepName: 'click_google_reviews',
+          serviceId: serviceSlug,
+        });
+        return;
+      }
+
+      const gainableLink = target.closest?.(
+        'a[href*="gainable.fr"], [data-track="click-gainable-badge"]'
+      ) as HTMLElement | null;
+      if (gainableLink) {
+        trackFunnelStep({
+          stepNumber: 3,
+          stepName: 'click_gainable_badge',
+          serviceId: serviceSlug,
+        });
+      }
     };
-    document.addEventListener('click', onTelClick, true);
-    return () => document.removeEventListener('click', onTelClick, true);
+    document.addEventListener('click', onGlobalInteractionClick, true);
+    return () => document.removeEventListener('click', onGlobalInteractionClick, true);
   }, [pathname]);
 
   const handleAcceptAll = () => {
@@ -73,27 +147,31 @@ export default function ConsentAndTracking() {
     setCustomizing(false);
   };
 
+  const GTM_ID = pixelCfg.gtmId;
+  const GA4_ID = pixelCfg.ga4Id;
+  const ADS_TAG_ID = pixelCfg.googleAdsTagId;
+  const META_PIXEL_ID = pixelCfg.metaPixelId;
+  const primaryGtagId = GA4_ID || ADS_TAG_ID;
+
   return (
     <>
-      {/* Google Consent Mode v2 Default Initialization (Denied by default per CNIL/RGPD) */}
-      {(GTM_ID || GA4_ID) && (
-        <Script id="airg-consent-mode-v2" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            window.gtag = gtag;
-            var saved = null;
-            try { saved = JSON.parse(localStorage.getItem('airg_consent_v2')); } catch(e) {}
-            gtag('consent', 'default', {
-              'ad_storage': saved && saved.ads ? 'granted' : 'denied',
-              'ad_user_data': saved && saved.ads ? 'granted' : 'denied',
-              'ad_personalization': saved && saved.ads ? 'granted' : 'denied',
-              'analytics_storage': saved && saved.analytics ? 'granted' : 'denied',
-              'wait_for_update': 500
-            });
-          `}
-        </Script>
-      )}
+      {/* Google Consent Mode v2 Default Initialization (toujours initialisé pour dataLayer + pixels) */}
+      <Script id="airg-consent-mode-v2" strategy="afterInteractive">
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          window.gtag = window.gtag || gtag;
+          var saved = null;
+          try { saved = JSON.parse(localStorage.getItem('airg_consent_v2')); } catch(e) {}
+          gtag('consent', 'default', {
+            'ad_storage': saved && saved.ads ? 'granted' : 'denied',
+            'ad_user_data': saved && saved.ads ? 'granted' : 'denied',
+            'ad_personalization': saved && saved.ads ? 'granted' : 'denied',
+            'analytics_storage': saved && saved.analytics ? 'granted' : 'denied',
+            'wait_for_update': 500
+          });
+        `}
+      </Script>
 
       {GTM_ID && (
         <Script
@@ -109,21 +187,52 @@ export default function ConsentAndTracking() {
         />
       )}
 
-      {GA4_ID && !GTM_ID && (
+      {primaryGtagId && !GTM_ID && (
         <>
           <Script
-            src={`https://www.googletagmanager.com/gtag/js?id=${GA4_ID}`}
+            src={`https://www.googletagmanager.com/gtag/js?id=${primaryGtagId}`}
             strategy="afterInteractive"
           />
-          <Script id="airg-ga4" strategy="afterInteractive">
+          <Script id="airg-gtag-init" strategy="afterInteractive">
             {`
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
-              gtag('config', '${GA4_ID}', { anonymize_ip: true });
+              ${GA4_ID ? `gtag('config', '${GA4_ID}', { anonymize_ip: true });` : ''}
+              ${ADS_TAG_ID ? `gtag('config', '${ADS_TAG_ID}');` : ''}
             `}
           </Script>
         </>
+      )}
+
+      {ADS_TAG_ID && GTM_ID && (
+        <Script id="airg-ads-tag-extra" strategy="afterInteractive">
+          {`
+            if (typeof window.gtag === 'function') {
+              window.gtag('config', '${ADS_TAG_ID}');
+            }
+          `}
+        </Script>
+      )}
+
+      {META_PIXEL_ID && (
+        <Script id="airg-meta-pixel" strategy="afterInteractive">
+          {`
+            (function(f,b,e,v,n,t,s)
+            {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+            n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+            if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+            n.queue=[];t=b.createElement(e);t.async=!0;
+            t.src=v;s=b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t,s)})(window, document,'script',
+            'https://connect.facebook.net/en_US/fbevents.js');
+            var savedC = null;
+            try { savedC = JSON.parse(localStorage.getItem('airg_consent_v2')); } catch(e) {}
+            fbq('consent', savedC && savedC.ads ? 'grant' : 'revoke');
+            fbq('init', '${META_PIXEL_ID}');
+            fbq('track', 'PageView');
+          `}
+        </Script>
       )}
 
       {/* Bouton discret permanent de gestion des cookies (exigence CNIL) */}

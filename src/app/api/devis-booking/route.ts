@@ -307,7 +307,32 @@ export async function POST(request: NextRequest) {
       console.warn('[DevisBooking] Erreur email confirmation client:', custMailErr);
     }
 
-    // 5. Synchronisation temps réel Gainable.fr
+    // 5. Télémétrie serveur first-party (anti-bloqueur de pub : garantit 100 % du comptage des RDV Devis)
+    try {
+      const ua = request.headers.get('user-agent') || '';
+      const isMob = /mobile|android|iphone/i.test(ua);
+      await serverIngest('funnel_event', {
+        visitor_id: String(attrObj.visitorId || `srv_${normalizedPhone}`).slice(0, 80),
+        step_number: 7,
+        step_name: 'devis_rdv_confirmed',
+        service_id: 'devis',
+        page_path: '/devis-installation-climatisation',
+        acquisition_channel: channel,
+        utm_source: attrObj.utmSource ? String(attrObj.utmSource).slice(0, 120) : null,
+        utm_medium: attrObj.utmMedium ? String(attrObj.utmMedium).slice(0, 120) : null,
+        utm_campaign: attrObj.utmCampaign ? String(attrObj.utmCampaign).slice(0, 150) : null,
+        utm_term: attrObj.utmTerm ? String(attrObj.utmTerm).slice(0, 150) : null,
+        gclid: attrObj.gclid ? String(attrObj.gclid).slice(0, 180) : null,
+        gbraid: attrObj.gbraid ? String(attrObj.gbraid).slice(0, 180) : null,
+        wbraid: attrObj.wbraid ? String(attrObj.wbraid).slice(0, 180) : null,
+        device_type: isMob ? 'mobile' : 'desktop',
+        consent_granted: true,
+      });
+    } catch (trackErr) {
+      console.warn('[DevisBooking] Funnel tracking warning:', trackErr);
+    }
+
+    // 6. Synchronisation temps réel Gainable.fr
     try {
       await pushDemandToGainableAirGEnergie({
         externalId: `devis_wizard_${date}_${timeSlot}_${normalizedPhone}`,

@@ -110,11 +110,32 @@ interface PaidAdsBooking {
   adsConversionTxId: string | null;
 }
 
+interface DevisLandingStats {
+  uniqueVisitors: number;
+  adsVisitors: number;
+  phoneClickVisitors: number;
+  phoneTotalClicks: number;
+  phoneClickRatePct: number;
+  googleReviewsVisitors: number;
+  googleTotalClicks: number;
+  googleReviewsClickRatePct: number;
+  gainableBadgeClicks: number;
+  slotSelections: number;
+  rdvConfirmed: number;
+  rdvConversionRatePct: number;
+}
+
 interface AdsSiteStats {
   uniqueVisitors: number;
   mobilePct: number;
   gclidConsentPct: number;
   phoneClicks: number;
+  phoneClickEvents?: number;
+  phoneClickRatePct?: number;
+  googleReviewsClicks?: number;
+  googleReviewsEvents?: number;
+  googleReviewsClickRatePct?: number;
+  devisRdvAdsCount?: number;
   slotSelections: number;
   pendingCheckoutsCount: number;
   pendingCheckouts: PendingAdsCheckout[];
@@ -125,6 +146,7 @@ interface AdsSiteStats {
   latestVisitAt: string | null;
   oldUrlVisits: number;
   newUrlVisits: number;
+  devisLandingStats?: DevisLandingStats;
 }
 
 interface OfficialGoogleForecast {
@@ -1067,8 +1089,22 @@ function GoogleAdsContent() {
                       <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0F172A', marginTop: '0.15rem' }}>{adsSiteStats.uniqueVisitors}</div>
                     </div>
                     <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.6rem 0.7rem' }}>
-                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Clics Téléphone</div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0091DA', marginTop: '0.15rem' }}>{adsSiteStats.phoneClicks}</div>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Clics Téléphone (Taux)</div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0091DA', marginTop: '0.15rem' }}>
+                        {adsSiteStats.phoneClicks}{' '}
+                        <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0369A1' }}>
+                          ({adsSiteStats.phoneClickRatePct ?? 0} %)
+                        </span>
+                      </div>
+                    </div>
+                    <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.6rem 0.7rem' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Clics Page Avis Google</div>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#4338CA', marginTop: '0.15rem' }}>
+                        {adsSiteStats.googleReviewsClicks ?? 0}{' '}
+                        <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#6366F1' }}>
+                          ({adsSiteStats.googleReviewsClickRatePct ?? 0} %)
+                        </span>
+                      </div>
                     </div>
                     <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.7rem', padding: '0.6rem 0.7rem' }}>
                       <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>Créneaux choisis</div>
@@ -1085,6 +1121,84 @@ function GoogleAdsContent() {
                       </div>
                     </div>
                   </div>
+
+                  {/* COMPTEUR DÉDIÉ LANDING PAGE DEVIS CLIM (/devis-installation-climatisation) : TAUX DE CLIC NUMÉRO + PAGE GOOGLE + RDV */}
+                  {adsSiteStats.devisLandingStats && (
+                    <div
+                      style={{
+                        background: '#F0F9FF',
+                        border: '1.5px solid #BAE6FD',
+                        borderRadius: '0.85rem',
+                        padding: '0.9rem 1rem',
+                        marginBottom: '0.85rem',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.5rem',
+                          marginBottom: '0.65rem',
+                        }}
+                      >
+                        <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#0C4A6E' }}>
+                          ❄️ Suivi Pixel &amp; Taux de Clics — Landing Devis Clim (<code>/devis-installation-climatisation</code> • 30j)
+                        </div>
+                        <a
+                          href="/devis-installation-climatisation"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0091DA', textDecoration: 'underline' }}
+                        >
+                          Ouvrir la landing page ↗
+                        </a>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.55rem' }}>
+                        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '0.65rem', padding: '0.55rem 0.7rem' }}>
+                          <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#64748B' }}>Visiteurs Landing Devis</div>
+                          <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0F172A', marginTop: '0.1rem' }}>
+                            {adsSiteStats.devisLandingStats.uniqueVisitors}
+                          </div>
+                          <div style={{ fontSize: '0.68rem', color: '#64748B' }}>
+                            dont {adsSiteStats.devisLandingStats.adsVisitors} via Google Ads
+                          </div>
+                        </div>
+
+                        <div style={{ background: '#FFFFFF', border: '1px solid #BAE6FD', borderRadius: '0.65rem', padding: '0.55rem 0.7rem' }}>
+                          <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#0369A1' }}>Taux de clic Numéro Tél.</div>
+                          <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0091DA', marginTop: '0.1rem' }}>
+                            {adsSiteStats.devisLandingStats.phoneClickRatePct} %
+                          </div>
+                          <div style={{ fontSize: '0.68rem', color: '#475569' }}>
+                            {adsSiteStats.devisLandingStats.phoneClickVisitors} visiteur(s) • {adsSiteStats.devisLandingStats.phoneTotalClicks} clic(s)
+                          </div>
+                        </div>
+
+                        <div style={{ background: '#FFFFFF', border: '1px solid #C7D2FE', borderRadius: '0.65rem', padding: '0.55rem 0.7rem' }}>
+                          <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#3730A3' }}>Taux de clic Page Google</div>
+                          <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#4338CA', marginTop: '0.1rem' }}>
+                            {adsSiteStats.devisLandingStats.googleReviewsClickRatePct} %
+                          </div>
+                          <div style={{ fontSize: '0.68rem', color: '#475569' }}>
+                            {adsSiteStats.devisLandingStats.googleReviewsVisitors} visiteur(s) • {adsSiteStats.devisLandingStats.googleTotalClicks} clic(s)
+                          </div>
+                        </div>
+
+                        <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '0.65rem', padding: '0.55rem 0.7rem' }}>
+                          <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#065F46' }}>RDV Devis Confirmés</div>
+                          <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#059669', marginTop: '0.1rem' }}>
+                            {adsSiteStats.devisLandingStats.rdvConfirmed} ({adsSiteStats.devisLandingStats.rdvConversionRatePct} %)
+                          </div>
+                          <div style={{ fontSize: '0.68rem', color: '#047857' }}>
+                            {adsSiteStats.devisLandingStats.slotSelections} créneau(x) testé(s)
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {(adsSiteStats.paidBookings && adsSiteStats.paidBookings.length > 0) && (
                     <div style={{ background: '#ECFDF5', border: '1.5px solid #6EE7B7', borderRadius: '0.75rem', padding: '0.85rem 1rem', marginBottom: '0.75rem' }}>

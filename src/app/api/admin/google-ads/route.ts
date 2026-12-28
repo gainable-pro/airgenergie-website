@@ -174,21 +174,70 @@ function buildCampaignProposalConfig(params: {
 
   const keywordTemplates: Record<string, string[]> = {
     devis: [
-      'installation climatisation',
-      'installateur climatisation',
+      // Variantes haute impression — Climatisation réversible
+      'installation de climatisation reversible',
+      'installation climatisation reversible',
+      'pose de climatisation reversible',
+      'pose climatisation reversible',
+      'installateur climatisation reversible',
+      'installateur de climatisation reversible',
+      'devis climatisation reversible',
+      'devis installation climatisation reversible',
+      'prix installation climatisation reversible',
+      'installation clim reversible',
+      'pose clim reversible',
+      'climatisation reversible maison',
+      'climatisation reversible appartement',
+      // Variantes haute impression — Climatisation gainable & Airzone
+      'installation de climatisation gainable',
       'installation climatisation gainable',
+      'pose de climatisation gainable',
+      'pose climatisation gainable',
+      'installateur climatisation gainable',
+      'installateur de climatisation gainable',
+      'devis climatisation gainable',
+      'devis installation climatisation gainable',
+      'prix installation climatisation gainable',
+      'installation clim gainable',
       'climatisation gainable installation',
+      'climatisation gainable airzone',
+      'climatisation gainable maison',
+      // Variantes génériques & multi-split / marques / PAC air-air / pro
+      'installation de climatisation',
+      'installation climatisation',
+      'installateur de climatisation',
+      'installateur climatisation',
+      'entreprise climatisation',
+      'pose de climatisation',
+      'pose climatisation',
       'devis climatisation',
       'devis installation climatisation',
-      'devis climatisation gainable',
-      'pose climatisation reversible',
+      'devis pose climatisation',
+      'installation climatisation maison',
+      'installation climatisation appartement',
+      'installation climatisation multi split',
       'installation multi split',
-      'climatisation maison devis',
-      'climatisation appartement installation',
+      'pose climatisation split',
+      'installateur climatisation daikin',
+      'installateur climatisation mitsubishi',
+      'installation pompe a chaleur air air',
+      'devis pompe a chaleur air air',
+      'climatisation bureau entreprise',
+      // Variantes départementales 13 / Bouches-du-Rhône
+      'installation climatisation bouches du rhone',
+      'installation climatisation reversible 13',
+      'installation climatisation gainable 13',
+      'installateur climatisation 13',
+      // Variantes locales sur les 52 communes sélectionnées
       ...geoCities.flatMap((city) => {
         const cleanCity = normalizeCityKw(city);
         return cleanCity
-          ? [`installation climatisation ${cleanCity}`, `climatisation gainable ${cleanCity}`]
+          ? [
+              `installation climatisation ${cleanCity}`,
+              `installation climatisation reversible ${cleanCity}`,
+              `installation climatisation gainable ${cleanCity}`,
+              `installateur climatisation ${cleanCity}`,
+            ]
           : [];
       }),
     ],
@@ -267,11 +316,15 @@ function buildCampaignProposalConfig(params: {
     ],
   };
 
-  const rawKws = keywordTemplates[serviceId] || [
-    `${shortLabel.toLowerCase()}`,
-    `${shortLabel.toLowerCase()} bouches du rhône`,
-    `${shortLabel.toLowerCase()} ${mainCity.toLowerCase()}`,
-  ];
+  const rawKws = Array.from(
+    new Set(
+      keywordTemplates[serviceId] || [
+        `${shortLabel.toLowerCase()}`,
+        `${shortLabel.toLowerCase()} bouches du rhône`,
+        `${shortLabel.toLowerCase()} ${mainCity.toLowerCase()}`,
+      ]
+    )
+  );
 
   const keywords = rawKws.flatMap((kw) => [
     { matchType: 'EXACT', rawText: kw, text: `[${kw}]` },
@@ -281,21 +334,21 @@ function buildCampaignProposalConfig(params: {
   const headlines =
     serviceId === 'devis'
       ? [
-          trimMax('Installation Clim & Gainable', 30),
+          trimMax('Installation Clim Réversible', 30),
+          trimMax('Installation Clim Gainable', 30),
           'Clim {LOCATION(City):Bouches-du-Rhône}',
           trimMax('Étude & Devis Clim sur Place', 30),
           trimMax('Dimensionnement Gratuit RDV', 30),
-          trimMax('Maison, Appartement & Pro', 30),
+          trimMax('Maison, Appartement & Société', 30),
           trimMax('Gainable Invisible & Airzone', 30),
           trimMax('Mono-Split & Multi-Split', 30),
           trimMax('Réservez Votre Créneau RDV', 30),
           trimMax('Expert Vérifié Gainable.fr', 30),
-          trimMax('Plus de 200 Avis 5 Étoiles', 30),
+          trimMax('Plus de 212 Avis 5 Étoiles', 30),
           trimMax('Daikin, Mitsubishi, Atlantic', 30),
           trimMax('Garantie Décennale Incluse', 30),
           trimMax('Frigoriste Certifié (13)', 30),
           trimMax('Configurateur Clim en Ligne', 30),
-          trimMax('Votre Confort Notre Priorité', 30),
         ]
       : serviceId === 'preventive'
       ? [
@@ -988,14 +1041,21 @@ async function fetchOfficialGoogleCampaignForecast(
 
 async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[0]) {
   const thirtyDaysAgoIso = new Date(Date.now() - 30 * 86400000).toISOString();
-  const [funnelRes, bookingsRes] = await Promise.all([
+  const [funnelRes, devisFunnelRes, bookingsRes] = await Promise.all([
     db
       .from('am_funnel_events')
-      .select('visitor_id, step_name, page_path, gclid, utm_medium, acquisition_channel, device_type, consent_granted, created_at')
+      .select('visitor_id, step_name, service_id, page_path, gclid, utm_medium, acquisition_channel, device_type, consent_granted, created_at')
       .gte('created_at', thirtyDaysAgoIso)
       .or('gclid.not.is.null,utm_medium.eq.cpc,acquisition_channel.eq.google_ads')
       .order('created_at', { ascending: false })
-      .limit(1500),
+      .limit(2000),
+    db
+      .from('am_funnel_events')
+      .select('visitor_id, step_name, service_id, page_path, gclid, utm_medium, acquisition_channel, device_type, created_at')
+      .gte('created_at', thirtyDaysAgoIso)
+      .or('page_path.eq./devis-installation-climatisation,service_id.eq.devis')
+      .order('created_at', { ascending: false })
+      .limit(2000),
     db
       .from('am_bookings')
       .select(
@@ -1010,8 +1070,12 @@ async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[
   const allVisitors = new Set<string>();
   const gclidVisitors = new Set<string>();
   const phoneClickVisitors = new Set<string>();
+  const googleReviewsVisitors = new Set<string>();
   const slotVisitors = new Set<string>();
+  const devisRdvAdsVisitors = new Set<string>();
   const mobileVisitors = new Set<string>();
+  let phoneClickEvents = 0;
+  let googleReviewsEvents = 0;
   let latestVisitAt: string | null = null;
   let oldUrlVisits = 0;
   let newUrlVisits = 0;
@@ -1023,11 +1087,57 @@ async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[
     if (!latestVisitAt) latestVisitAt = ev.created_at;
     if (ev.gclid) gclidVisitors.add(vid);
     if (ev.device_type === 'mobile') mobileVisitors.add(vid);
-    if (ev.step_name === 'click_phone') phoneClickVisitors.add(vid);
+    if (ev.step_name === 'click_phone') {
+      phoneClickVisitors.add(vid);
+      phoneClickEvents++;
+    }
+    if (ev.step_name === 'click_google_reviews') {
+      googleReviewsVisitors.add(vid);
+      googleReviewsEvents++;
+    }
     if (ev.step_name === 'select_slot') slotVisitors.add(vid);
+    if (ev.step_name === 'devis_rdv_confirmed') devisRdvAdsVisitors.add(vid);
     if (ev.step_name === 'view_service') {
       if (ev.page_path === '/reservation-en-ligne/preventive') oldUrlVisits++;
       if (ev.page_path === '/reservation-en-ligne/entretien-climatisation-preventive') newUrlVisits++;
+    }
+  }
+
+  // Statistiques dédiées à la nouvelle Landing Page Interactive Devis (/devis-installation-climatisation)
+  const devisEvents = devisFunnelRes.data || [];
+  const devisVisitors = new Set<string>();
+  const devisAdsVisitors = new Set<string>();
+  const devisPhoneVisitors = new Set<string>();
+  const devisGoogleVisitors = new Set<string>();
+  const devisGainableVisitors = new Set<string>();
+  const devisSlotVisitors = new Set<string>();
+  const devisConfirmedVisitors = new Set<string>();
+  let devisPhoneTotalClicks = 0;
+  let devisGoogleTotalClicks = 0;
+
+  for (const dev of devisEvents) {
+    const vid = String(dev.visitor_id || '');
+    if (!vid) continue;
+    devisVisitors.add(vid);
+    if (dev.gclid || dev.utm_medium === 'cpc' || dev.acquisition_channel === 'google_ads') {
+      devisAdsVisitors.add(vid);
+    }
+    if (dev.step_name === 'click_phone') {
+      devisPhoneVisitors.add(vid);
+      devisPhoneTotalClicks++;
+    }
+    if (dev.step_name === 'click_google_reviews') {
+      devisGoogleVisitors.add(vid);
+      devisGoogleTotalClicks++;
+    }
+    if (dev.step_name === 'click_gainable_badge') {
+      devisGainableVisitors.add(vid);
+    }
+    if (dev.step_name === 'select_slot') {
+      devisSlotVisitors.add(vid);
+    }
+    if (dev.step_name === 'devis_rdv_confirmed') {
+      devisConfirmedVisitors.add(vid);
     }
   }
 
@@ -1069,11 +1179,19 @@ async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[
     bookedAt: b.booked_at,
   }));
 
+  const pctOf = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 1000) / 10 : 0);
+
   return {
     uniqueVisitors: allVisitors.size,
-    mobilePct: allVisitors.size > 0 ? Math.round((mobileVisitors.size / allVisitors.size) * 1000) / 10 : 0,
-    gclidConsentPct: allVisitors.size > 0 ? Math.round((gclidVisitors.size / allVisitors.size) * 1000) / 10 : 0,
+    mobilePct: pctOf(mobileVisitors.size, allVisitors.size),
+    gclidConsentPct: pctOf(gclidVisitors.size, allVisitors.size),
     phoneClicks: phoneClickVisitors.size,
+    phoneClickEvents,
+    phoneClickRatePct: pctOf(phoneClickVisitors.size, allVisitors.size),
+    googleReviewsClicks: googleReviewsVisitors.size,
+    googleReviewsEvents,
+    googleReviewsClickRatePct: pctOf(googleReviewsVisitors.size, allVisitors.size),
+    devisRdvAdsCount: devisRdvAdsVisitors.size,
     slotSelections: slotVisitors.size,
     pendingCheckoutsCount: pendingCheckouts.length,
     pendingCheckouts,
@@ -1084,6 +1202,20 @@ async function fetchFirstPartyAdsSiteStats(db: Parameters<typeof logAdminAudit>[
     latestVisitAt,
     oldUrlVisits,
     newUrlVisits,
+    devisLandingStats: {
+      uniqueVisitors: devisVisitors.size,
+      adsVisitors: devisAdsVisitors.size,
+      phoneClickVisitors: devisPhoneVisitors.size,
+      phoneTotalClicks: devisPhoneTotalClicks,
+      phoneClickRatePct: pctOf(devisPhoneVisitors.size, devisVisitors.size),
+      googleReviewsVisitors: devisGoogleVisitors.size,
+      googleTotalClicks: devisGoogleTotalClicks,
+      googleReviewsClickRatePct: pctOf(devisGoogleVisitors.size, devisVisitors.size),
+      gainableBadgeClicks: devisGainableVisitors.size,
+      slotSelections: devisSlotVisitors.size,
+      rdvConfirmed: devisConfirmedVisitors.size,
+      rdvConversionRatePct: pctOf(devisConfirmedVisitors.size, devisVisitors.size),
+    },
   };
 }
 
@@ -1098,6 +1230,50 @@ async function syncGoogleAdsMetricsNow(
     'Content-Type': 'application/json',
     'x-goog-user-project': adsAuth.projectId,
   };
+
+  // Auto-découverte de la balise Pixel officielle Google Ads (AW-XXXXXXXXXX) sur le compte connecté
+  try {
+    const tagQueryRes = await fetch(
+      `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: adsHeaders,
+        body: JSON.stringify({
+          query: `
+            SELECT conversion_action.tag_snippets
+            FROM conversion_action
+            WHERE conversion_action.status != 'REMOVED'
+            LIMIT 5
+          `,
+        }),
+      }
+    );
+    if (tagQueryRes.ok) {
+      const tagJson = await tagQueryRes.json();
+      const rawDump = JSON.stringify(tagJson.results || []);
+      const awMatch = rawDump.match(/AW-[0-9]{7,14}/);
+      if (awMatch?.[0]) {
+        const { data: pixCache } = await db
+          .from('am_crm_cache')
+          .select('payload')
+          .eq('cache_key', 'public_pixel_config')
+          .maybeSingle();
+        const curPayload = (pixCache?.payload || {}) as Record<string, unknown>;
+        if (!curPayload.googleAdsTagId) {
+          await db.from('am_crm_cache').upsert(
+            {
+              cache_key: 'public_pixel_config',
+              payload: { ...curPayload, googleAdsTagId: awMatch[0] },
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'cache_key' }
+          );
+        }
+      }
+    }
+  } catch {
+    // Non bloquant
+  }
 
   // Suppression automatique de toute restriction de calendrier (AD_SCHEDULE) pour garantir une diffusion 24h/24 et 7j/7
   let removedAdSchedules = 0;

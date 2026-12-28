@@ -183,10 +183,10 @@ export default async function RootLayout({
       },
       {
         "@type": "ReserveAction",
-        "name": "Réserver une étude thermique et un devis gratuit d'installation climatisation",
+        "name": "Réserver une étude thermique et un devis gratuit d'installation climatisation réversible ou gainable",
         "target": {
           "@type": "EntryPoint",
-          "urlTemplate": `${domain}/reservation-en-ligne/devis`,
+          "urlTemplate": `${domain}/devis-installation-climatisation`,
           "inLanguage": "fr-FR",
           "actionPlatform": [
             "http://schema.org/DesktopWebPlatform",

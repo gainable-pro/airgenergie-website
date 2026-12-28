@@ -288,8 +288,15 @@ export default function DevisInstallationWizard() {
 
   const goToStep = (next: 1 | 2 | 3 | 4 | 5) => {
     setErrorMsg(null);
+    if (next === 2) {
+      trackFunnelStep({ stepNumber: 2, stepName: 'devis_step_property', serviceId: 'devis', valueEur: 0 });
+    }
     if (next === 3) {
+      trackFunnelStep({ stepNumber: 3, stepName: 'devis_step_surface', serviceId: 'devis', valueEur: 0 });
       trackFunnelStep({ stepNumber: 3, stepName: 'begin_booking', serviceId: 'devis', valueEur: 0 });
+    }
+    if (next === 4) {
+      trackFunnelStep({ stepNumber: 3, stepName: 'devis_step_system', serviceId: 'devis', valueEur: 0 });
     }
     if (next === 5) {
       trackFunnelStep({ stepNumber: 4, stepName: 'select_slot', serviceId: 'devis', valueEur: 0 });
@@ -352,7 +359,14 @@ export default function DevisInstallationWizard() {
         year: 'numeric',
       });
 
-      trackFunnelStep({ stepNumber: 5, stepName: 'begin_checkout', serviceId: 'devis', valueEur: 0 });
+      const txId = `devis_${selectedDate}_${selectedTimeSlot.replace(/\s+/g, '')}_${formData.telephone.replace(/\D/g, '').slice(-6)}`;
+      trackFunnelStep({
+        stepNumber: 7,
+        stepName: 'devis_rdv_confirmed',
+        serviceId: 'devis',
+        valueEur: 0,
+        transactionId: txId,
+      });
       setConfirmedBooking({
         dateFr,
         timeSlot: selectedTimeSlot,
@@ -1263,6 +1277,50 @@ export default function DevisInstallationWizard() {
               </strong>
             </p>
 
+            {/* Bandeau Réassurance Humaine avant saisie des coordonnées */}
+            <div
+              style={{
+                background: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+                borderRadius: '0.9rem',
+                padding: '0.85rem 1rem',
+                marginBottom: '1.15rem',
+                fontSize: '0.82rem',
+                color: '#064E3B',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.65rem',
+              }}
+            >
+              <div style={{ flex: '1 1 320px', lineHeight: 1.45 }}>
+                <strong>🤝 Zéro démarchage commercial :</strong> c&apos;est directement{' '}
+                <strong>Maroan Gharib (artisan frigoriste certifié à Miramas)</strong> qui réalise votre étude sur place.
+                Vos coordonnées restent 100 % confidentielles.
+              </div>
+              <a
+                href="tel:0413414901"
+                data-track="click-phone"
+                style={{
+                  background: '#FFFFFF',
+                  color: '#065F46',
+                  border: '1.5px solid #059669',
+                  borderRadius: '0.6rem',
+                  padding: '0.42rem 0.8rem',
+                  fontWeight: 800,
+                  fontSize: '0.8rem',
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Phone size={14} /> Préférez appeler ? 04 13 41 49 01
+              </a>
+            </div>
+
             <div
               style={{
                 display: 'grid',
@@ -1391,7 +1449,7 @@ export default function DevisInstallationWizard() {
               />
             </div>
 
-            {/* Bloc Réassurance (Avis Google + Badge Expert Vérifié Gainable.fr + Garantie Décennale) */}
+            {/* Bloc Réassurance (Avis Google cliquable + Badge Expert Vérifié Gainable.fr + Garantie Décennale) */}
             <div
               style={{
                 background: '#F8FAFC',
@@ -1406,10 +1464,19 @@ export default function DevisInstallationWizard() {
                 gap: '0.85rem',
               }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.81rem', color: '#334155' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800, color: '#0F172A' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', fontSize: '0.81rem', color: '#334155' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800, color: '#0F172A', flexWrap: 'wrap' }}>
                   <Star size={16} fill="#F59E0B" color="#F59E0B" />
-                  <span>5,0/5 sur +200 Avis Google vérifiés • Déplacement &amp; Devis 100 % Gratuits</span>
+                  <span>5,0/5 (+212 Avis Google vérifiés) • Déplacement &amp; Devis 100 % Gratuits</span>
+                  <a
+                    href="https://share.google/sLKMxADrGA36sYOhR"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-track="click-google-reviews"
+                    style={{ color: '#0091DA', textDecoration: 'underline', fontWeight: 800, marginLeft: '0.25rem' }}
+                  >
+                    Lire les avis Google ↗
+                  </a>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#475569' }}>
                   <ShieldCheck size={15} color="#059669" />
@@ -1462,6 +1529,58 @@ export default function DevisInstallationWizard() {
               </button>
             </div>
           </form>
+        )}
+
+        {/* Pied de configurateur permanent : appel direct ou vérification Avis Google à chaque étape */}
+        {step < 5 && (
+          <div
+            style={{
+              marginTop: '1.35rem',
+              paddingTop: '0.95rem',
+              borderTop: '1px dashed #E2E8F0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.65rem',
+              fontSize: '0.81rem',
+              color: '#475569',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <ShieldCheck size={16} color="#059669" />
+              <span>
+                <strong>Étude 100 % gratuite &amp; sans engagement</strong> • Artisan local à Miramas (13) •{' '}
+                <a
+                  href="https://share.google/sLKMxADrGA36sYOhR"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-track="click-google-reviews"
+                  style={{ color: '#006BA6', fontWeight: 800, textDecoration: 'underline' }}
+                >
+                  ⭐ Voir nos +212 avis Google (5,0/5) ↗
+                </a>
+              </span>
+            </div>
+            <a
+              href="tel:0413414901"
+              data-track="click-phone"
+              style={{
+                color: '#0F172A',
+                background: '#F8FAFC',
+                border: '1px solid #CBD5E1',
+                borderRadius: '999px',
+                padding: '0.35rem 0.85rem',
+                fontWeight: 800,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <Phone size={14} color="#059669" /> Conseil direct : 04 13 41 49 01
+            </a>
+          </div>
         )}
       </div>
     </div>

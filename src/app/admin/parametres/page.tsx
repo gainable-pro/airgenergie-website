@@ -13,6 +13,9 @@ interface SettingsData {
   ga4_measurement_id: string | null;
   google_ads_customer_id: string | null;
   google_ads_conversion_action_id: string | null;
+  google_ads_tag_id?: string | null;
+  google_ads_devis_label?: string | null;
+  meta_pixel_id?: string | null;
   gbp_location_id: string | null;
   ads_kill_switch: boolean;
   automations_enabled: boolean;
@@ -43,7 +46,10 @@ export default function AdminParametresPage() {
   };
 
   useEffect(() => {
-    load();
+    const t = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(t);
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -182,6 +188,42 @@ export default function AdminParametresPage() {
                 placeholder="G-..."
                 value={settings.ga4_measurement_id || ''}
                 onChange={(e) => setSettings({ ...settings, ga4_measurement_id: e.target.value })}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
+                Balise Pixel Google Ads (`AW-XXXXXXXXXX`)
+              </label>
+              <input
+                type="text"
+                placeholder="AW-..."
+                value={settings.google_ads_tag_id || ''}
+                onChange={(e) => setSettings({ ...settings, google_ads_tag_id: e.target.value })}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
+                Label Conversion RDV Devis (optionnel)
+              </label>
+              <input
+                type="text"
+                placeholder="AbCdEfGhIjKl..."
+                value={settings.google_ads_devis_label || ''}
+                onChange={(e) => setSettings({ ...settings, google_ads_devis_label: e.target.value })}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.3rem' }}>
+                ID Meta / Facebook Pixel (optionnel)
+              </label>
+              <input
+                type="text"
+                placeholder="123456789012345"
+                value={settings.meta_pixel_id || ''}
+                onChange={(e) => setSettings({ ...settings, meta_pixel_id: e.target.value })}
                 style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1' }}
               />
             </div>
