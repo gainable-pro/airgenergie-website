@@ -348,12 +348,12 @@ export default function AcquisitionDashboardPage() {
             />
 
             <SimpleKpiCard
-              title="4. Ce qu'il vous reste (Marge HT)"
-              value={fmtEur(k.estimatedNetProfitEur)}
-              sub={`Après pub, frais Stripe (-${fmtEur(k.stripeFeesEur)}), trajets et ${k.interventionHours} h de terrain`}
-              badge="ESTIMATION COÛTS"
-              badgeType="estimate"
-              accentColor="#0F172A"
+              title="4. Net réel en caisse (après Pub & Stripe)"
+              value={fmtEur((k.netCollectedEur || k.revenueTTC - k.stripeFeesEur) - k.adSpendEur)}
+              sub={`Soit ${fmtEur(k.revenueHT - k.stripeFeesEur - k.adSpendEur)} HT net (Viré Stripe : ${fmtEur(k.netCollectedEur || k.revenueTTC - k.stripeFeesEur)} − Pub : ${fmtEur(k.adSpendEur)})`}
+              badge="100 % RÉEL"
+              badgeType="real"
+              accentColor="#059669"
               icon={<TrendingUp size={19} color="#059669" />}
             />
           </div>
