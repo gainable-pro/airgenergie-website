@@ -113,7 +113,7 @@ const SYSTEM_OPTIONS: SystemOption[] = [
     tag: 'Étude sur mesure',
     tagColor: '#334155',
     tagBg: '#F1F5F9',
-    image: '/images/hero-installation-real.png',
+    image: '/images/technician-handshake.png',
     desc: 'Vous hésitez entre Gainable et Split ? Nous vérifions vos combles et vos murs sur place pour vous guider.',
     highlights: ['Inspection technique complète', 'Comparatif clair sans engagement'],
   },
@@ -692,7 +692,10 @@ export default function DevisInstallationWizard() {
                         alt={sys.label}
                         fill
                         sizes="(max-width: 768px) 100vw, 320px"
-                        style={{ objectFit: 'cover' }}
+                        style={{
+                          objectFit: 'cover',
+                          objectPosition: sys.id === 'conseil' ? 'center 25%' : 'center',
+                        }}
                       />
                       <span
                         style={{
