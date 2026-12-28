@@ -20,7 +20,7 @@ import {
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
-import { BOOKING_CITIES_50KM } from '@/lib/seo-data';
+import { ADS_ENTRETIEN_CITIES_22 } from '@/lib/seo-data';
 import { captureAndGetAttribution, trackFunnelStep } from '@/lib/attribution-client';
 import GainableVerifiedBadge from '@/components/ui/GainableVerifiedBadge';
 
@@ -119,37 +119,9 @@ const SYSTEM_OPTIONS: SystemOption[] = [
   },
 ];
 
-const POSTAL_HINTS_BY_CITY: Record<string, string> = {
-  Miramas: '13140',
-  'Salon-de-Provence': '13300',
-  Istres: '13800',
-  'Saint-Chamas': '13250',
-  Grans: '13450',
-  Martigues: '13500',
-  'Aix-en-Provence': '13100',
-  Marseille: '13008',
-  Arles: '13200',
-  Vitrolles: '13127',
-  Marignane: '13700',
-  'Fos-sur-Mer': '13270',
-  'Port-de-Bouc': '13110',
-  Pélissanne: '13330',
-  'Lançon-de-Provence': '13680',
-  Lambesc: '13410',
-  'Saint-Martin-de-Crau': '13310',
-  'Saint-Rémy-de-Provence': '13210',
-  'Carry-le-Rouet': '13620',
-  'Sausset-les-Pins': '13960',
-  Gardanne: '13120',
-  'Bouc-Bel-Air': '13320',
-  Rognac: '13340',
-  "Berre-l'Étang": '13130',
-  Velaux: '13880',
-  Éguilles: '13510',
-  Ventabren: '13122',
-  Mallemort: '13370',
-  Eyguières: '13430',
-};
+const POSTAL_HINTS_BY_CITY: Record<string, string> = Object.fromEntries(
+  ADS_ENTRETIEN_CITIES_22.map((c) => [c.label, c.postalCode])
+);
 
 const TIME_SLOTS = ['08:00 - 10:00', '10:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00'];
 
@@ -1067,9 +1039,9 @@ export default function DevisInstallationWizard() {
                     fontWeight: 700,
                   }}
                 >
-                  {BOOKING_CITIES_50KM.map((c) => (
+                  {ADS_ENTRETIEN_CITIES_22.map((c) => (
                     <option key={c.slug} value={c.label}>
-                      {c.label}
+                      {c.label} ({c.postalCode})
                     </option>
                   ))}
                 </select>

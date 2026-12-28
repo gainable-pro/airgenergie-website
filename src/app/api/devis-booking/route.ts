@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { BOOKING_CITIES_50KM } from '@/lib/seo-data';
+import { ADS_ENTRETIEN_CITIES_22 } from '@/lib/seo-data';
 import { createCalendarEvent, getCalendarId, getGoogleCalendarClient } from '@/lib/calendar';
 import { supabase } from '@/lib/supabaseClient';
 import { sendBookingNotificationEmail, sendResendEmailSafe } from '@/lib/email';
@@ -7,9 +7,17 @@ import { pushDemandToGainableAirGEnergie } from '@/lib/gainable-sync';
 import { classifyAcquisitionChannel } from '@/lib/acquisition-math';
 import { serverIngest } from '@/lib/admin-auth';
 
-const ALLOWED_CITIES_MAP = new Map(
-  BOOKING_CITIES_50KM.map((c) => [c.label.toLowerCase(), c.label])
-);
+const ALLOWED_CITIES_MAP = new Map<string, string>([
+  ...ADS_ENTRETIEN_CITIES_22.map((c): [string, string] => [c.label.toLowerCase(), c.label]),
+  ['lançon-de-provence', 'Lançon-Provence'],
+  ['lancon-de-provence', 'Lançon-Provence'],
+  ['lancon-provence', 'Lançon-Provence'],
+  ['eguilles', 'Éguilles'],
+  ['pelissanne', 'Pélissanne'],
+  ['eyguieres', 'Eyguières'],
+  ['mouries', 'Mouriès'],
+  ['cabries', 'Cabriès'],
+]);
 
 function normalizeFrenchPhone(raw: string): string | null {
   const cleaned = String(raw || '').replace(/[\s.\-()]/g, '');
@@ -158,7 +166,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            'Nos visites gratuites de dimensionnement couvrent uniquement notre secteur des Bouches-du-Rhône (13 — rayon Miramas, Salon, Aix, Istres, Martigues, Marseille, Arles).',
+            'Nos visites gratuites de dimensionnement couvrent uniquement nos 22 communes sélectionnées autour de Miramas, Salon-de-Provence, Istres, Saint-Chamas, Alpilles Sud et Pays d’Aix (jusqu’à Cabriès).',
         },
         { status: 400 }
       );

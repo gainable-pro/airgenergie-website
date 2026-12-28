@@ -18,7 +18,7 @@ import {
 import DevisInstallationWizard from '@/components/booking/DevisInstallationWizard';
 import GainableVerifiedBadge from '@/components/ui/GainableVerifiedBadge';
 import GoogleReviewsCarousel from '@/components/ui/GoogleReviewsCarousel';
-import { BOOKING_CITIES_50KM } from '@/lib/seo-data';
+import { ADS_ENTRETIEN_CITIES_22 } from '@/lib/seo-data';
 import { CANONICAL_DOMAIN, getSeoAlternates } from '@/lib/seo-url';
 
 const GOOGLE_REVIEWS_OFFICIAL_URL = 'https://share.google/sLKMxADrGA36sYOhR';
@@ -38,7 +38,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Dans quelles villes des Bouches-du-Rhône intervenez-vous pour un devis climatisation ?',
-    a: 'Nous intervenons dans les 52 communes de notre secteur autour de Miramas (13140) : Salon-de-Provence, Istres, Saint-Chamas, Martigues, Aix-en-Provence, Vitrolles, Marignane, Pélissanne, Lançon-de-Provence, Saint-Martin-de-Crau, Arles, Carry-le-Rouet, Sausset-les-Pins et Marseille.',
+    a: 'Nous intervenons exclusivement sur notre secteur de proximité autour de Miramas (13140) : Salon-de-Provence, Istres, Entressen, Saint-Chamas, Grans, Cornillon-Confoux, Pélissanne, Lançon-Provence, La Fare-les-Oliviers, Eyguières, Saint-Martin-de-Crau, Mouriès, Maussane-les-Alpilles, Aix-en-Provence, Éguilles, Venelles, Lambesc, Ventabren, Coudoux, Velaux et Cabriès.',
   },
 ];
 
@@ -61,7 +61,7 @@ export async function generateMetadata(): Promise<Metadata> {
       'installation climatisation Salon-de-Provence',
       'installation climatisation Aix-en-Provence',
       'installation climatisation Istres',
-      'installation climatisation Martigues',
+      'installation climatisation Saint-Chamas',
       'climatisation gainable Airzone',
       'devis gratuit installation climatisation',
       'Air G Énergie',
@@ -145,7 +145,7 @@ export default function DevisInstallationClimatisationPage() {
         provider: {
           '@id': `${CANONICAL_DOMAIN}/#organization`,
         },
-        areaServed: BOOKING_CITIES_50KM.map((c) => ({
+        areaServed: ADS_ENTRETIEN_CITIES_22.map((c) => ({
           '@type': 'City',
           name: c.label,
         })),
@@ -629,10 +629,10 @@ export default function DevisInstallationClimatisationPage() {
               <MapPin size={20} color="#0091DA" /> Secteur d&apos;installation Climatisation Réversible &amp; Gainable (Bouches-du-Rhône — 13)
             </h2>
             <p style={{ fontSize: '0.86rem', color: '#475569', margin: '0 0 0.9rem', lineHeight: 1.55 }}>
-              Basés à <strong>Miramas (13140)</strong>, nous assurons nos visites gratuites d&apos;étude, de dimensionnement et la pose de votre climatisation sur nos 52 communes d&apos;intervention :
+              Basés à <strong>Miramas (13140)</strong>, nous assurons nos visites gratuites d&apos;étude, de dimensionnement et la pose de votre climatisation sur nos 22 communes sélectionnées (de Miramas jusqu&apos;à Cabriès) :
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-              {BOOKING_CITIES_50KM.map((c) => (
+              {ADS_ENTRETIEN_CITIES_22.map((c) => (
                 <span
                   key={c.slug}
                   style={{

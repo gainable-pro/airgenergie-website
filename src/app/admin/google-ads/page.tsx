@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BOOKING_CITIES_50KM } from '@/lib/seo-data';
+import { ADS_ENTRETIEN_CITIES_22 } from '@/lib/seo-data';
 import {
   Megaphone,
   PauseCircle,
@@ -246,7 +246,9 @@ function GoogleAdsContent() {
 
   // Formulaire Générateur de Campagne en un coup (par défaut sur la locomotive Stripe : Entretien Clim Préventif)
   const [selectedService, setSelectedService] = useState<string>('preventive');
-  const [citiesText, setCitiesText] = useState<string>('Miramas, Salon-de-Provence, Aix-en-Provence, Istres, Martigues');
+  const [citiesText, setCitiesText] = useState<string>(() =>
+    ADS_ENTRETIEN_CITIES_22.map((c) => c.label).join(', ')
+  );
   const [radiusKm, setRadiusKm] = useState<number>(45);
   const [dailyBudget, setDailyBudget] = useState<number>(16);
   const [maxCpc, setMaxCpc] = useState<number>(2.0);
@@ -1480,8 +1482,8 @@ function GoogleAdsContent() {
                 const nextVal = e.target.value;
                 setSelectedService(nextVal);
                 if (nextVal === 'devis') {
-                  setCitiesText(BOOKING_CITIES_50KM.map((c) => c.label).join(', '));
-                  setRadiusKm(50);
+                  setCitiesText(ADS_ENTRETIEN_CITIES_22.map((c) => c.label).join(', '));
+                  setRadiusKm(40);
                 }
               }}
               style={{ width: '100%', padding: '0.55rem', borderRadius: '0.5rem', border: '1px solid #CBD5E1', fontWeight: 700, background: '#FFF' }}

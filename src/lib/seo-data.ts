@@ -125,6 +125,95 @@ export const SERVICES_SLUGS = [
   "drv-cta"
 ];
 
+// ────────────────────────────────────────────────────────────────────────────
+// Sélection géographique exacte des campagnes Google Ads Air G Énergie (13)
+// (De Miramas jusqu'à Cabriès — strictement identique à la campagne Entretien)
+// ────────────────────────────────────────────────────────────────────────────
+export const ADS_ENTRETIEN_CITIES_22 = [
+  { slug: "miramas", label: "Miramas", postalCode: "13140" },
+  { slug: "salon-de-provence", label: "Salon-de-Provence", postalCode: "13300" },
+  { slug: "istres", label: "Istres", postalCode: "13800" },
+  { slug: "entressen", label: "Entressen", postalCode: "13118" },
+  { slug: "saint-chamas", label: "Saint-Chamas", postalCode: "13250" },
+  { slug: "grans", label: "Grans", postalCode: "13450" },
+  { slug: "cornillon-confoux", label: "Cornillon-Confoux", postalCode: "13250" },
+  { slug: "pelissanne", label: "Pélissanne", postalCode: "13330" },
+  { slug: "lancon-provence", label: "Lançon-Provence", postalCode: "13680" },
+  { slug: "la-fare-les-oliviers", label: "La Fare-les-Oliviers", postalCode: "13580" },
+  { slug: "eyguieres", label: "Eyguières", postalCode: "13430" },
+  { slug: "saint-martin-de-crau", label: "Saint-Martin-de-Crau", postalCode: "13310" },
+  { slug: "mouries", label: "Mouriès", postalCode: "13890" },
+  { slug: "maussane-les-alpilles", label: "Maussane-les-Alpilles", postalCode: "13520" },
+  { slug: "aix-en-provence", label: "Aix-en-Provence", postalCode: "13100" },
+  { slug: "eguilles", label: "Éguilles", postalCode: "13510" },
+  { slug: "venelles", label: "Venelles", postalCode: "13770" },
+  { slug: "lambesc", label: "Lambesc", postalCode: "13410" },
+  { slug: "ventabren", label: "Ventabren", postalCode: "13122" },
+  { slug: "coudoux", label: "Coudoux", postalCode: "13111" },
+  { slug: "velaux", label: "Velaux", postalCode: "13880" },
+  { slug: "cabries", label: "Cabriès", postalCode: "13480" },
+];
+
+export const ADS_INCLUDED_GEO_CONSTANTS_22 = [
+  "geoTargetConstants/9049885", // Miramas
+  "geoTargetConstants/9050190", // Salon-de-Provence
+  "geoTargetConstants/1006345", // Istres (+ Entressen)
+  "geoTargetConstants/9050096", // Saint-Chamas
+  "geoTargetConstants/9055032", // 13250 (Saint-Chamas / Cornillon-Confoux)
+  "geoTargetConstants/9109989", // 13450 (Grans)
+  "geoTargetConstants/9049984", // Pélissanne
+  "geoTargetConstants/9049732", // Lançon-Provence
+  "geoTargetConstants/9055059", // 13680 (Lançon-Provence)
+  "geoTargetConstants/9049704", // La Fare-les-Oliviers
+  "geoTargetConstants/9049562", // Eyguières
+  "geoTargetConstants/9050149", // Saint-Martin-de-Crau
+  "geoTargetConstants/9249325", // Mouriès
+  "geoTargetConstants/9235359", // Maussane-les-Alpilles
+  "geoTargetConstants/1006327", // Aix-en-Provence
+  "geoTargetConstants/1006340", // Éguilles
+  "geoTargetConstants/9050292", // Venelles
+  "geoTargetConstants/9049730", // Lambesc
+  "geoTargetConstants/9050294", // Ventabren
+  "geoTargetConstants/9251409", // Coudoux
+  "geoTargetConstants/9050287", // Velaux
+  "geoTargetConstants/9049401", // Cabriès
+];
+
+export const ADS_EXCLUDED_GEO_CONSTANTS = [
+  "geoTargetConstants/1006356", // Marseille (EXCLU)
+  "geoTargetConstants/9049858", // Martigues (EXCLU)
+  "geoTargetConstants/1006341", // Fos-sur-Mer (EXCLU)
+  "geoTargetConstants/1006360", // Port-de-Bouc (EXCLU)
+  "geoTargetConstants/1006373", // Vitrolles (EXCLU)
+  "geoTargetConstants/9049339", // Berre-l'Étang (EXCLU)
+];
+
+export const ADS_EXCLUDED_CITY_KEYWORDS = [
+  "marseille",
+  "martigues",
+  "fos",
+  "fos sur mer",
+  "port de bouc",
+  "vitrolles",
+  "berre",
+  "berre l etang",
+  "arles",
+  "toulon",
+  "avignon",
+  "nimes",
+  "nîmes",
+  "montpellier",
+  "nice",
+  "cannes",
+  "antibes",
+  "lyon",
+  "paris",
+  "beziers",
+  "vaucluse",
+  "var",
+  "gard",
+];
+
 export function unslugify(slug: string): string {
   if (!slug) return '';
   return slug

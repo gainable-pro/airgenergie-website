@@ -10,7 +10,12 @@ import {
 } from '@/lib/admin-auth';
 import { backfillPendingGoogleAdsConversions } from '@/lib/google-conversions-server';
 import { filterGenuineUnpaidBookings } from '@/lib/booking-cleaners';
-import { BOOKING_CITIES_50KM } from '@/lib/seo-data';
+import {
+  ADS_ENTRETIEN_CITIES_22,
+  ADS_INCLUDED_GEO_CONSTANTS_22,
+  ADS_EXCLUDED_GEO_CONSTANTS,
+  ADS_EXCLUDED_CITY_KEYWORDS,
+} from '@/lib/seo-data';
 
 const DEFAULT_NEGATIVE_KEYWORDS = [
   'gratuit',
@@ -52,6 +57,7 @@ const DEFAULT_NEGATIVE_KEYWORDS = [
   'nettoyage filtre',
   'nettoyer filtre',
   'recharger',
+  ...ADS_EXCLUDED_CITY_KEYWORDS,
 ];
 
 const INSTALLATION_NEGATIVE_KEYWORDS = [
@@ -100,6 +106,7 @@ const INSTALLATION_NEGATIVE_KEYWORDS = [
   'nettoyer filtre',
   'depannage',
   'panne',
+  ...ADS_EXCLUDED_CITY_KEYWORDS,
 ];
 
 const CLEAN_SHORT_LABELS: Record<string, string> = {
@@ -1818,9 +1825,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const defaultCitiesList = isDevisLanding
-      ? BOOKING_CITIES_50KM.map((c) => c.label)
-      : ['Miramas', 'Salon-de-Provence', 'Aix-en-Provence', 'Istres', 'Martigues'];
+    const defaultCitiesList = ADS_ENTRETIEN_CITIES_22.map((c) => c.label);
     const resolvedCities =
       Array.isArray(geoCities) && geoCities.length > 0 ? geoCities : defaultCitiesList;
 
@@ -1990,22 +1995,26 @@ export async function POST(request: NextRequest) {
               },
             },
           })),
-          // Ciblage géographique : rayon autour de Miramas (13140) en présence stricte
-          {
+          // Ciblage géographique chirurgical : exactement les 22 zones incluses (de Miramas à Cabriès)
+          ...ADS_INCLUDED_GEO_CONSTANTS_22.map((geoRes) => ({
             campaignCriterionOperation: {
               create: {
                 campaign: campaignTempRes,
-                proximity: {
-                  geoPoint: {
-                    latitudeInMicroDegrees: 43582500,
-                    longitudeInMicroDegrees: 5001100,
-                  },
-                  radius: Math.min(80, Math.max(10, Number(proposal.geo_radius_km || 50))),
-                  radiusUnits: 'KILOMETERS',
-                },
+                negative: false,
+                location: { geoTargetConstant: geoRes },
               },
             },
-          },
+          })),
+          // Exclusions géographiques strictes : Marseille, Martigues, Fos-sur-Mer, Port-de-Bouc, Vitrolles, Berre-l'Étang
+          ...ADS_EXCLUDED_GEO_CONSTANTS.map((exclGeoRes) => ({
+            campaignCriterionOperation: {
+              create: {
+                campaign: campaignTempRes,
+                negative: true,
+                location: { geoTargetConstant: exclGeoRes },
+              },
+            },
+          })),
           // Langue : Français
           {
             campaignCriterionOperation: {
