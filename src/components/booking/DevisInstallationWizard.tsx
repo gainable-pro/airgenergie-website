@@ -15,11 +15,9 @@ import {
   Mail,
   MapPin,
   User,
-  Sparkles,
   ShieldCheck,
   Star,
   Loader2,
-  Ruler,
   CheckCircle2,
 } from 'lucide-react';
 import { BOOKING_CITIES_50KM } from '@/lib/seo-data';
@@ -29,49 +27,22 @@ import GainableVerifiedBadge from '@/components/ui/GainableVerifiedBadge';
 interface PropertyOption {
   id: 'maison' | 'appartement' | 'societe';
   label: string;
-  subtitle: string;
-  badge: string;
+  shortLabel: string;
   icon: React.ReactNode;
 }
 
 const PROPERTY_OPTIONS: PropertyOption[] = [
-  {
-    id: 'maison',
-    label: 'Maison individuelle / Villa',
-    subtitle: 'Plain-pied ou à étage • Idéal Gainable sous combles ou Multi-Split',
-    badge: 'Le plus demandé',
-    icon: <Home size={28} />,
-  },
-  {
-    id: 'appartement',
-    label: 'Appartement',
-    subtitle: 'Avec balcon, loggia ou terrasse pour l’unité extérieure',
-    badge: 'Confort & Silence',
-    icon: <Building2 size={28} />,
-  },
-  {
-    id: 'societe',
-    label: 'Société / Commerce / Bureaux',
-    subtitle: 'Locaux professionnels, boutiques, cabinets médicaux, tertiaire',
-    badge: 'Pro & Tertiaire',
-    icon: <Briefcase size={28} />,
-  },
+  { id: 'maison', label: 'Maison individuelle / Villa', shortLabel: 'Maison / Villa', icon: <Home size={17} /> },
+  { id: 'appartement', label: 'Appartement', shortLabel: 'Appartement', icon: <Building2 size={17} /> },
+  { id: 'societe', label: 'Société / Commerce / Bureaux', shortLabel: 'Société / Pro', icon: <Briefcase size={17} /> },
 ];
 
 const SURFACE_OPTIONS = [
-  { id: 'moins-40', label: 'Moins de 40 m²', detail: 'Pièce de vie, studio ou bureau', kwHint: '2,5 à 3,5 kW' },
-  { id: '40-80', label: '40 à 80 m²', detail: 'T2 / T3 ou rez-de-chaussée', kwHint: '4,5 à 6,5 kW' },
-  { id: '80-120', label: '80 à 120 m²', detail: 'Maison familiale T4 / T5', kwHint: '7,0 à 9,5 kW' },
-  { id: '120-180', label: '120 à 180 m²', detail: 'Grande villa ou grands bureaux', kwHint: '10,0 à 14,0 kW' },
-  { id: 'plus-180', label: 'Plus de 180 m²', detail: 'Grande propriété ou plateau pro', kwHint: '14,0 kW et +' },
-];
-
-const ROOM_COUNTS = [
-  '1 pièce (ex: salon)',
-  '2 pièces (salon + 1 ch.)',
-  '3 pièces (salon + 2 ch.)',
-  '4 pièces (salon + 3 ch.)',
-  '5 pièces et + (logement complet)',
+  { id: 'moins-40', label: 'Moins de 40 m²', shortLabel: '< 40 m²' },
+  { id: '40-80', label: '40 à 80 m²', shortLabel: '40 – 80 m²' },
+  { id: '80-120', label: '80 à 120 m²', shortLabel: '80 – 120 m²' },
+  { id: '120-180', label: '120 à 180 m²', shortLabel: '120 – 180 m²' },
+  { id: 'plus-180', label: 'Plus de 180 m²', shortLabel: '> 180 m²' },
 ];
 
 interface SystemOption {
@@ -93,8 +64,8 @@ const SYSTEM_OPTIONS: SystemOption[] = [
     tagColor: '#065F46',
     tagBg: '#ECFDF5',
     image: '/images/real-gainable-living-room.png',
-    desc: 'Système caché dans les combles ou faux-plafond : seules d’élégantes grilles sont visibles, avec température réglable pièce par pièce.',
-    highlights: ['Esthétique 100 % invisible', 'Ultra-silencieux dans les chambres', 'Régulation Airzone pièce par pièce'],
+    desc: 'Cachée dans les combles ou faux-plafond : seules d’élégantes grilles sont visibles, température réglable pièce par pièce.',
+    highlights: ['Esthétique 100 % invisible', 'Ultra-silencieux dans les chambres'],
   },
   {
     id: 'multi-split',
@@ -103,8 +74,8 @@ const SYSTEM_OPTIONS: SystemOption[] = [
     tagColor: '#1E40AF',
     tagBg: '#EFF6FF',
     image: '/images/multi-split.png',
-    desc: 'Un seul groupe extérieur alimente plusieurs unités murales (salon + chambres), chacune pilotée indépendamment.',
-    highlights: ['1 seul moteur extérieur', 'Réglage individuel par pièce', 'Chauffage économique + Froid été'],
+    desc: 'Un seul groupe extérieur alimente plusieurs unités murales (salon + chambres), pilotées indépendamment.',
+    highlights: ['1 seul moteur extérieur', 'Chauffage économique + Froid été'],
   },
   {
     id: 'mono-split',
@@ -113,8 +84,8 @@ const SYSTEM_OPTIONS: SystemOption[] = [
     tagColor: '#0369A1',
     tagBg: '#F0F9FF',
     image: '/images/real-split-mural-daikin.jpg',
-    desc: 'Solution idéale pour climatiser et chauffer rapidement votre pièce de vie principale, une suite parentale ou un bureau.',
-    highlights: ['Excellent rapport performance/budget', 'Installation propre en 1 journée', 'Daikin, Mitsubishi, Atlantic, Toshiba'],
+    desc: 'Idéal pour climatiser et chauffer rapidement votre salon, une suite parentale ou un bureau.',
+    highlights: ['Pose propre en 1 journée', 'Daikin, Mitsubishi, Atlantic, Toshiba'],
   },
   {
     id: 'console',
@@ -123,8 +94,8 @@ const SYSTEM_OPTIONS: SystemOption[] = [
     tagColor: '#9A3412',
     tagBg: '#FFF7ED',
     image: '/images/console-ac.png',
-    desc: 'Installée en bas de mur comme un radiateur classique : parfaite sous une fenêtre, en combles aménagés ou rénovation.',
-    highlights: ['Effet plancher chauffant l’hiver', 'Zéro encombrement en hauteur', 'Accès filtres ultra-facile'],
+    desc: 'Installée en bas de mur comme un radiateur : parfaite sous une fenêtre ou en combles aménagés.',
+    highlights: ['Confort thermique homogène', 'Zéro encombrement en hauteur'],
   },
   {
     id: 'cassette-drv',
@@ -133,8 +104,8 @@ const SYSTEM_OPTIONS: SystemOption[] = [
     tagColor: '#4338CA',
     tagBg: '#EEF2FF',
     image: '/images/cassette-ac.png',
-    desc: 'Encastrée dans les dalles de faux-plafond pour une diffusion homogène à 360° dans vos bureaux, commerces ou locaux pros.',
-    highlights: ['Soufflage 4 directions sans courant d’air', 'Puissance adaptée aux grands volumes', 'TVA & facturation professionnelle'],
+    desc: 'Encastrée dans un faux-plafond pour une diffusion à 360° dans vos bureaux, commerces ou locaux pros.',
+    highlights: ['Soufflage 4 directions homogène', 'Puissance grands volumes & pro'],
   },
   {
     id: 'conseil',
@@ -143,8 +114,8 @@ const SYSTEM_OPTIONS: SystemOption[] = [
     tagColor: '#334155',
     tagBg: '#F1F5F9',
     image: '/images/hero-installation-real.png',
-    desc: 'Vous hésitez entre Gainable et Multi-Split ? Nous inspectons vos combles, murs et tableau électrique pour vous guider.',
-    highlights: ['Inspection technique complète', 'Comparatif chiffré clair', 'Zéro engagement'],
+    desc: 'Vous hésitez entre Gainable et Split ? Nous vérifions vos combles et vos murs sur place pour vous guider.',
+    highlights: ['Inspection technique complète', 'Comparatif clair sans engagement'],
   },
 ];
 
@@ -183,14 +154,10 @@ const POSTAL_HINTS_BY_CITY: Record<string, string> = {
 const TIME_SLOTS = ['08:00 - 10:00', '10:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00'];
 
 export default function DevisInstallationWizard() {
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  // Parcours ultra-court en 3 étapes : 1) Projet & Type de clim -> 2) Créneau Agenda -> 3) Coordonnées
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [propertyType, setPropertyType] = useState<'maison' | 'appartement' | 'societe'>('maison');
-  const [occupancyStatus, setOccupancyStatus] = useState<'Propriétaire' | 'Locataire (avec accord)' | 'Professionnel'>('Propriétaire');
-  const [projectContext, setProjectContext] = useState<'Rénovation / Équipement' | 'Construction neuve' | 'Remplacement ancien système'>('Rénovation / Équipement');
-
   const [surfaceId, setSurfaceId] = useState<string>('80-120');
-  const [roomsCount, setRoomsCount] = useState<string>('4 pièces (salon + 3 ch.)');
-
   const [systemType, setSystemType] = useState<SystemOption['id']>('gainable');
 
   const [currentMonth, setCurrentMonth] = useState<Date>(() => new Date());
@@ -260,7 +227,6 @@ export default function DevisInstallationWizard() {
   const selectedSurface = SURFACE_OPTIONS.find((s) => s.id === surfaceId) || SURFACE_OPTIONS[2];
   const selectedSystem = SYSTEM_OPTIONS.find((s) => s.id === systemType) || SYSTEM_OPTIONS[0];
 
-  // Calcul du calendrier mensuel (fermé dimanche, réservation dès demain, jusqu'à +3 mois)
   const today = new Date();
   const isCurrentMonth =
     currentMonth.getFullYear() === today.getFullYear() && currentMonth.getMonth() === today.getMonth();
@@ -286,22 +252,26 @@ export default function DevisInstallationWizard() {
     });
   }
 
-  const goToStep = (next: 1 | 2 | 3 | 4 | 5) => {
+  const goToStep = (next: 1 | 2 | 3) => {
     setErrorMsg(null);
-    if (next === 2) {
-      trackFunnelStep({ stepNumber: 2, stepName: 'devis_step_property', serviceId: 'devis', valueEur: 0 });
-    }
-    if (next === 3) {
-      trackFunnelStep({ stepNumber: 3, stepName: 'devis_step_surface', serviceId: 'devis', valueEur: 0 });
-      trackFunnelStep({ stepNumber: 3, stepName: 'begin_booking', serviceId: 'devis', valueEur: 0 });
-    }
-    if (next === 4) {
-      trackFunnelStep({ stepNumber: 3, stepName: 'devis_step_system', serviceId: 'devis', valueEur: 0 });
-    }
-    if (next === 5) {
-      trackFunnelStep({ stepNumber: 4, stepName: 'select_slot', serviceId: 'devis', valueEur: 0 });
-    }
     setStep(next);
+  };
+
+  // Clic direct sur une carte de type de clim -> passe immédiatement au calendrier (0 clic superflu)
+  const handleSelectSystemAndAdvance = (sysId: SystemOption['id']) => {
+    setSystemType(sysId);
+    setErrorMsg(null);
+    trackFunnelStep({ stepNumber: 3, stepName: 'begin_booking', serviceId: 'devis', valueEur: 0 });
+    trackFunnelStep({ stepNumber: 3, stepName: 'devis_step_system', serviceId: 'devis', valueEur: 0 });
+    setStep(2);
+  };
+
+  // Clic direct sur un créneau horaire -> passe immédiatement aux coordonnées (0 clic superflu)
+  const handleSelectTimeSlotAndAdvance = (slotLabel: string) => {
+    setSelectedTimeSlot(slotLabel);
+    setErrorMsg(null);
+    trackFunnelStep({ stepNumber: 4, stepName: 'select_slot', serviceId: 'devis', valueEur: 0 });
+    setStep(3);
   };
 
   const handleCityChange = (newCity: string) => {
@@ -319,7 +289,7 @@ export default function DevisInstallationWizard() {
 
     if (!selectedDate || !selectedTimeSlot) {
       setErrorMsg('Veuillez choisir une date et un créneau disponible.');
-      setStep(4);
+      setStep(2);
       return;
     }
 
@@ -332,10 +302,10 @@ export default function DevisInstallationWizard() {
         body: JSON.stringify({
           propertyType: selectedProperty.id,
           propertyLabel: selectedProperty.label,
-          occupancyStatus,
-          projectContext,
+          occupancyStatus: selectedProperty.id === 'societe' ? 'Professionnel' : 'Propriétaire',
+          projectContext: 'Étude & Installation',
           surfaceLabel: selectedSurface.label,
-          roomsCount,
+          roomsCount: '',
           systemType: selectedSystem.id,
           systemLabel: selectedSystem.label,
           date: selectedDate,
@@ -367,11 +337,14 @@ export default function DevisInstallationWizard() {
         valueEur: 0,
         transactionId: txId,
       });
+
       setConfirmedBooking({
         dateFr,
         timeSlot: selectedTimeSlot,
         city: json.summary?.city || formData.ville,
-        composition: json.summary?.composition || `${selectedProperty.label} • ${selectedSurface.label} • ${selectedSystem.label}`,
+        composition:
+          json.summary?.composition ||
+          `${selectedProperty.label} • ${selectedSurface.label} • ${selectedSystem.label}`,
       });
     } catch {
       setErrorMsg('Erreur réseau temporaire. Vous pouvez réessayer ou appeler le 04 13 41 49 01.');
@@ -410,10 +383,10 @@ export default function DevisInstallationWizard() {
         </div>
 
         <h3 style={{ fontSize: 'clamp(1.35rem, 3.8vw, 1.8rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.5rem' }}>
-          Votre créneau d&apos;étude &amp; dimensionnement est réservé !
+          Votre créneau d&apos;étude &amp; devis est réservé !
         </h3>
         <p style={{ fontSize: '0.96rem', color: '#475569', maxWidth: '600px', margin: '0 auto 1.5rem', lineHeight: 1.55 }}>
-          Un email récapitulatif vient de vous être envoyé. <strong>Maroan Gharib (Air G Énergie)</strong> a reçu votre configuration et votre créneau a été bloqué dans notre planning.
+          Un email récapitulatif vient de vous être envoyé. <strong>Maroan Gharib (Air G Énergie)</strong> a reçu votre choix et votre créneau est bloqué dans notre planning.
         </p>
 
         <div
@@ -450,6 +423,7 @@ export default function DevisInstallationWizard() {
           <GainableVerifiedBadge compact />
           <a
             href="tel:0413414901"
+            data-track="click-phone"
             style={{
               padding: '0.7rem 1.25rem',
               borderRadius: '0.75rem',
@@ -471,11 +445,9 @@ export default function DevisInstallationWizard() {
   }
 
   const stepsMeta = [
-    { n: 1 as const, title: 'Type de lieu' },
-    { n: 2 as const, title: 'Surface' },
-    { n: 3 as const, title: 'Climatisation' },
-    { n: 4 as const, title: 'Calendrier' },
-    { n: 5 as const, title: 'Validation' },
+    { n: 1 as const, title: 'Type d’installation' },
+    { n: 2 as const, title: 'Créneau agenda' },
+    { n: 3 as const, title: 'Coordonnées' },
   ];
 
   return (
@@ -490,19 +462,19 @@ export default function DevisInstallationWizard() {
         margin: '0 auto',
       }}
     >
-      {/* Barre de progression interactive 5 étapes */}
+      {/* Barre de progression courte en 3 étapes */}
       <div
         style={{
           background: '#F8FAFC',
           borderBottom: '1px solid #E2E8F0',
-          padding: '0.95rem 1.25rem',
+          padding: '0.9rem 1.2rem',
         }}
       >
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(5, 1fr)',
-            gap: '0.4rem',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '0.5rem',
           }}
         >
           {stepsMeta.map((s) => {
@@ -524,14 +496,14 @@ export default function DevisInstallationWizard() {
                       ? '1px solid #A7F3D0'
                       : '1px solid #E2E8F0',
                   borderRadius: '0.65rem',
-                  padding: '0.5rem 0.35rem',
-                  fontSize: 'clamp(0.7rem, 2vw, 0.8rem)',
+                  padding: '0.55rem 0.45rem',
+                  fontSize: 'clamp(0.75rem, 2.2vw, 0.85rem)',
                   fontWeight: 800,
                   cursor: canClick ? 'pointer' : 'default',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.3rem',
+                  gap: '0.35rem',
                   transition: 'all 0.18s ease',
                 }}
               >
@@ -542,21 +514,21 @@ export default function DevisInstallationWizard() {
           })}
         </div>
 
-        {/* Bandeau récapitulatif dynamique du projet en temps réel */}
+        {/* Bandeau récapitulatif dynamique */}
         <div
           style={{
-            marginTop: '0.7rem',
+            marginTop: '0.65rem',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '0.5rem',
-            fontSize: '0.79rem',
+            fontSize: '0.8rem',
             color: '#334155',
           }}
         >
           <div>
-            <strong>Votre configuration :</strong> {selectedProperty.label} • {selectedSurface.label} •{' '}
+            <strong>Votre choix :</strong> {selectedProperty.shortLabel} • {selectedSurface.shortLabel} •{' '}
             <span style={{ color: '#006BA6', fontWeight: 700 }}>{selectedSystem.label}</span>
           </div>
           <span
@@ -564,10 +536,10 @@ export default function DevisInstallationWizard() {
               background: '#ECFDF5',
               color: '#065F46',
               border: '1px solid #A7F3D0',
-              padding: '0.18rem 0.6rem',
+              padding: '0.18rem 0.65rem',
               borderRadius: '999px',
               fontWeight: 800,
-              fontSize: '0.73rem',
+              fontSize: '0.74rem',
             }}
           >
             Visite &amp; Devis Gratuit (0 €)
@@ -576,7 +548,7 @@ export default function DevisInstallationWizard() {
       </div>
 
       {/* Corps du configurateur */}
-      <div style={{ padding: 'clamp(1.2rem, 3.5vw, 2rem)' }}>
+      <div style={{ padding: 'clamp(1.15rem, 3.2vw, 1.85rem)' }}>
         {errorMsg && (
           <div
             style={{
@@ -585,7 +557,7 @@ export default function DevisInstallationWizard() {
               color: '#991B1B',
               padding: '0.85rem 1rem',
               borderRadius: '0.75rem',
-              marginBottom: '1.15rem',
+              marginBottom: '1.1rem',
               fontSize: '0.85rem',
               fontWeight: 700,
             }}
@@ -595,335 +567,102 @@ export default function DevisInstallationWizard() {
         )}
 
         {/* ═══════════════════════════════════════════════════════════════
-            ÉTAPE 1 : TYPE DE BIEN (MAISON / APPARTEMENT / SOCIÉTÉ)
+            ÉTAPE 1 : LIEU + SURFACE COMPACTS & CLIC DIRECT SUR LE TYPE DE CLIM
            ═══════════════════════════════════════════════════════════════ */}
         {step === 1 && (
           <div>
-            <h3 style={{ fontSize: 'clamp(1.18rem, 3.5vw, 1.45rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.35rem' }}>
-              1. Quel type de lieu souhaitez-vous climatiser / chauffer ?
-            </h3>
-            <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 1.25rem' }}>
-              Sélectionnez votre configuration pour adapter notre étude de dimensionnement sur place.
-            </p>
-
+            {/* Sélection rapide 1 clic : Lieu + Surface sur un seul bandeau léger */}
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                gap: '0.95rem',
-                marginBottom: '1.35rem',
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                borderRadius: '0.95rem',
+                padding: '0.9rem 1rem',
+                marginBottom: '1.25rem',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '1rem',
+                alignItems: 'center',
+                justifyContent: 'space-between',
               }}
             >
-              {PROPERTY_OPTIONS.map((opt) => {
-                const active = propertyType === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setPropertyType(opt.id);
-                      if (opt.id === 'societe') setOccupancyStatus('Professionnel');
-                      else if (occupancyStatus === 'Professionnel') setOccupancyStatus('Propriétaire');
-                    }}
-                    style={{
-                      textAlign: 'left',
-                      padding: '1.2rem',
-                      borderRadius: '1rem',
-                      border: active ? '2.5px solid #0091DA' : '1.5px solid #E2E8F0',
-                      background: active ? '#F0F9FF' : '#FFFFFF',
-                      cursor: 'pointer',
-                      transition: 'all 0.18s ease',
-                      position: 'relative',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.7rem' }}>
-                      <div
+              <div>
+                <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#475569', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  Votre lieu :
+                </div>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  {PROPERTY_OPTIONS.map((opt) => {
+                    const active = propertyType === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPropertyType(opt.id)}
                         style={{
-                          width: '48px',
-                          height: '48px',
-                          borderRadius: '0.8rem',
-                          background: active ? '#0091DA' : '#F1F5F9',
-                          color: active ? '#FFFFFF' : '#0091DA',
-                          display: 'grid',
-                          placeItems: 'center',
+                          padding: '0.48rem 0.85rem',
+                          borderRadius: '0.6rem',
+                          border: active ? '2px solid #0091DA' : '1px solid #CBD5E1',
+                          background: active ? '#0091DA' : '#FFFFFF',
+                          color: active ? '#FFFFFF' : '#0F172A',
+                          fontWeight: 800,
+                          fontSize: '0.83rem',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.38rem',
                         }}
                       >
                         {opt.icon}
-                      </div>
-                      <span
+                        <span>{opt.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#475569', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  Surface env. :
+                </div>
+                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  {SURFACE_OPTIONS.map((s) => {
+                    const active = surfaceId === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setSurfaceId(s.id)}
                         style={{
-                          fontSize: '0.7rem',
+                          padding: '0.48rem 0.75rem',
+                          borderRadius: '0.6rem',
+                          border: active ? '2px solid #0091DA' : '1px solid #CBD5E1',
+                          background: active ? '#EFF6FF' : '#FFFFFF',
+                          color: active ? '#006BA6' : '#334155',
                           fontWeight: 800,
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '999px',
-                          background: active ? '#0091DA' : '#F1F5F9',
-                          color: active ? '#FFFFFF' : '#475569',
+                          fontSize: '0.81rem',
+                          cursor: 'pointer',
                         }}
                       >
-                        {opt.badge}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0F172A', marginBottom: '0.25rem' }}>
-                      {opt.label}
-                    </div>
-                    <div style={{ fontSize: '0.81rem', color: '#475569', lineHeight: 1.4 }}>{opt.subtitle}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-                gap: '1rem',
-                background: '#F8FAFC',
-                border: '1px solid #E2E8F0',
-                borderRadius: '0.9rem',
-                padding: '1rem',
-                marginBottom: '1.35rem',
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '0.45rem' }}>
-                  Votre statut sur ce lieu :
-                </div>
-                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                  {(['Propriétaire', 'Professionnel', 'Locataire (avec accord)'] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setOccupancyStatus(st)}
-                      style={{
-                        padding: '0.42rem 0.75rem',
-                        borderRadius: '0.55rem',
-                        border: occupancyStatus === st ? '1.5px solid #0091DA' : '1px solid #CBD5E1',
-                        background: occupancyStatus === st ? '#0091DA' : '#FFFFFF',
-                        color: occupancyStatus === st ? '#FFFFFF' : '#334155',
-                        fontWeight: 700,
-                        fontSize: '0.78rem',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '0.45rem' }}>
-                  Contexte du projet :
-                </div>
-                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                  {(['Rénovation / Équipement', 'Construction neuve', 'Remplacement ancien système'] as const).map((ctx) => (
-                    <button
-                      key={ctx}
-                      type="button"
-                      onClick={() => setProjectContext(ctx)}
-                      style={{
-                        padding: '0.42rem 0.75rem',
-                        borderRadius: '0.55rem',
-                        border: projectContext === ctx ? '1.5px solid #0091DA' : '1px solid #CBD5E1',
-                        background: projectContext === ctx ? '#0091DA' : '#FFFFFF',
-                        color: projectContext === ctx ? '#FFFFFF' : '#334155',
-                        fontWeight: 700,
-                        fontSize: '0.78rem',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {ctx}
-                    </button>
-                  ))}
+                        {s.shortLabel}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                onClick={() => goToStep(2)}
-                style={{
-                  padding: '0.8rem 1.6rem',
-                  borderRadius: '0.75rem',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #0091DA 0%, #006BA6 100%)',
-                  color: '#FFFFFF',
-                  fontWeight: 800,
-                  fontSize: '0.95rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                }}
-              >
-                Continuer : Surface &amp; Pièces <ChevronRight size={18} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ═══════════════════════════════════════════════════════════════
-            ÉTAPE 2 : SURFACE & NOMBRE DE PIÈCES
-           ═══════════════════════════════════════════════════════════════ */}
-        {step === 2 && (
-          <div>
-            <h3 style={{ fontSize: 'clamp(1.18rem, 3.5vw, 1.45rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.35rem' }}>
-              2. Quelle est la surface approximative à climatiser / chauffer ?
+            <h3 style={{ fontSize: 'clamp(1.15rem, 3.3vw, 1.4rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.25rem' }}>
+              1. Cliquez sur le type d&apos;installation souhaité pour voir nos créneaux :
             </h3>
-            <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 1.2rem' }}>
-              Cela nous permet de pré-estimer la puissance frigorifique avant le bilan thermique précis au laser sur place.
+            <p style={{ fontSize: '0.86rem', color: '#64748B', margin: '0 0 1.05rem' }}>
+              Un simple clic sur une carte ouvre directement notre calendrier (ou choisissez « Être conseillé sur place » si vous hésitez).
             </p>
 
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-                gap: '0.8rem',
-                marginBottom: '1.25rem',
-              }}
-            >
-              {SURFACE_OPTIONS.map((s) => {
-                const active = surfaceId === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSurfaceId(s.id)}
-                    style={{
-                      textAlign: 'left',
-                      padding: '1rem',
-                      borderRadius: '0.9rem',
-                      border: active ? '2.5px solid #0091DA' : '1.5px solid #E2E8F0',
-                      background: active ? '#F0F9FF' : '#FFFFFF',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#0091DA', marginBottom: '0.35rem' }}>
-                      <Ruler size={17} />
-                      <span style={{ fontSize: '0.72rem', fontWeight: 800 }}>~{s.kwHint}</span>
-                    </div>
-                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#0F172A', marginBottom: '0.2rem' }}>
-                      {s.label}
-                    </div>
-                    <div style={{ fontSize: '0.77rem', color: '#64748B' }}>{s.detail}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div style={{ marginBottom: '1.25rem' }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#334155', marginBottom: '0.5rem' }}>
-                Combien d&apos;espaces ou de pièces souhaitez-vous équiper ?
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                {ROOM_COUNTS.map((rc) => {
-                  const active = roomsCount === rc;
-                  return (
-                    <button
-                      key={rc}
-                      type="button"
-                      onClick={() => setRoomsCount(rc)}
-                      style={{
-                        padding: '0.55rem 0.9rem',
-                        borderRadius: '0.6rem',
-                        border: active ? '2px solid #0091DA' : '1px solid #CBD5E1',
-                        background: active ? '#0091DA' : '#FFFFFF',
-                        color: active ? '#FFFFFF' : '#0F172A',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {rc}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div
-              style={{
-                background: '#EFF6FF',
-                border: '1px solid #BFDBFE',
-                borderRadius: '0.85rem',
-                padding: '0.9rem 1.1rem',
-                marginBottom: '1.35rem',
-                fontSize: '0.84rem',
-                color: '#1E3A8A',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.65rem',
-              }}
-            >
-              <Sparkles size={20} color="#0091DA" style={{ flexShrink: 0 }} />
-              <div>
-                <strong>Pré-indication puissance thermique : {selectedSurface.kwHint}</strong> — Lors du rendez-vous, nous vérifions la hauteur sous plafond, l&apos;isolation, l&apos;exposition plein sud et le passage des liaisons pour dimensionner l&apos;appareil au watt près.
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => goToStep(1)}
-                style={{
-                  padding: '0.75rem 1.2rem',
-                  borderRadius: '0.7rem',
-                  border: '1px solid #CBD5E1',
-                  background: '#FFFFFF',
-                  color: '#334155',
-                  fontWeight: 700,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                }}
-              >
-                <ChevronLeft size={17} /> Retour
-              </button>
-
-              <button
-                type="button"
-                onClick={() => goToStep(3)}
-                style={{
-                  padding: '0.8rem 1.6rem',
-                  borderRadius: '0.75rem',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #0091DA 0%, #006BA6 100%)',
-                  color: '#FFFFFF',
-                  fontWeight: 800,
-                  fontSize: '0.95rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                }}
-              >
-                Continuer : Choisir le type de clim <ChevronRight size={18} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ═══════════════════════════════════════════════════════════════
-            ÉTAPE 3 : CHOIX VISUEL DU TYPE DE CLIMATISATION (PHOTOS RÉELLES)
-           ═══════════════════════════════════════════════════════════════ */}
-        {step === 3 && (
-          <div>
-            <h3 style={{ fontSize: 'clamp(1.18rem, 3.5vw, 1.45rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.35rem' }}>
-              3. Quel système de climatisation réversible vous intéresse ?
-            </h3>
-            <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 1.2rem' }}>
-              Cliquez sur le système souhaité (ou choisissez « Être conseillé sur place » si vous hésitez).
-            </p>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(275px, 1fr))',
-                gap: '1rem',
-                marginBottom: '1.4rem',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
+                gap: '0.95rem',
               }}
             >
               {SYSTEM_OPTIONS.map((sys) => {
@@ -932,22 +671,22 @@ export default function DevisInstallationWizard() {
                   <button
                     key={sys.id}
                     type="button"
-                    onClick={() => setSystemType(sys.id)}
+                    onClick={() => handleSelectSystemAndAdvance(sys.id)}
                     style={{
                       textAlign: 'left',
                       padding: 0,
                       borderRadius: '1rem',
                       border: active ? '2.5px solid #0091DA' : '1.5px solid #E2E8F0',
-                      background: active ? '#F0F9FF' : '#FFFFFF',
+                      background: '#FFFFFF',
                       cursor: 'pointer',
                       overflow: 'hidden',
                       display: 'flex',
                       flexDirection: 'column',
-                      boxShadow: active ? '0 10px 24px -8px rgba(0, 145, 218, 0.28)' : 'none',
+                      boxShadow: '0 4px 14px -4px rgba(15, 23, 42, 0.06)',
                       transition: 'all 0.18s ease',
                     }}
                   >
-                    <div style={{ position: 'relative', width: '100%', height: '165px', background: '#E2E8F0' }}>
+                    <div style={{ position: 'relative', width: '100%', height: '155px', background: '#E2E8F0' }}>
                       <Image
                         src={sys.image}
                         alt={sys.label}
@@ -960,7 +699,7 @@ export default function DevisInstallationWizard() {
                           position: 'absolute',
                           top: '10px',
                           left: '10px',
-                          padding: '0.25rem 0.65rem',
+                          padding: '0.24rem 0.65rem',
                           borderRadius: '999px',
                           background: sys.tagBg,
                           color: sys.tagColor,
@@ -971,107 +710,62 @@ export default function DevisInstallationWizard() {
                       >
                         {sys.tag}
                       </span>
-                      {active && (
-                        <span
-                          style={{
-                            position: 'absolute',
-                            top: '10px',
-                            right: '10px',
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '50%',
-                            background: '#0091DA',
-                            color: '#FFFFFF',
-                            display: 'grid',
-                            placeItems: 'center',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-                          }}
-                        >
-                          <Check size={16} />
-                        </span>
-                      )}
                     </div>
 
-                    <div style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.45rem', flex: 1 }}>
-                      <div style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.3 }}>
+                    <div style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', flex: 1 }}>
+                      <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.3 }}>
                         {sys.label}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#475569', lineHeight: 1.45 }}>{sys.desc}</div>
-                      <div style={{ marginTop: 'auto', paddingTop: '0.45rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                      <div style={{ fontSize: '0.79rem', color: '#475569', lineHeight: 1.45 }}>{sys.desc}</div>
+                      <div style={{ marginTop: 'auto', paddingTop: '0.4rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                         {sys.highlights.map((h) => (
-                          <div key={h} style={{ fontSize: '0.76rem', fontWeight: 700, color: '#065F46', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <div key={h} style={{ fontSize: '0.75rem', fontWeight: 700, color: '#065F46', display: 'flex', alignItems: 'center', gap: '0.32rem' }}>
                             <Check size={13} color="#059669" /> {h}
                           </div>
                         ))}
+                      </div>
+                      <div
+                        style={{
+                          marginTop: '0.55rem',
+                          paddingTop: '0.55rem',
+                          borderTop: '1px solid #F1F5F9',
+                          fontSize: '0.8rem',
+                          fontWeight: 800,
+                          color: '#0091DA',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <span>Choisir &amp; voir l&apos;agenda</span>
+                        <ChevronRight size={16} />
                       </div>
                     </div>
                   </button>
                 );
               })}
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => goToStep(2)}
-                style={{
-                  padding: '0.75rem 1.2rem',
-                  borderRadius: '0.7rem',
-                  border: '1px solid #CBD5E1',
-                  background: '#FFFFFF',
-                  color: '#334155',
-                  fontWeight: 700,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                }}
-              >
-                <ChevronLeft size={17} /> Retour
-              </button>
-
-              <button
-                type="button"
-                onClick={() => goToStep(4)}
-                style={{
-                  padding: '0.8rem 1.6rem',
-                  borderRadius: '0.75rem',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-                  color: '#FFFFFF',
-                  fontWeight: 800,
-                  fontSize: '0.95rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                }}
-              >
-                Voir les créneaux disponibles <CalendarIcon size={18} />
-              </button>
-            </div>
           </div>
         )}
 
         {/* ═══════════════════════════════════════════════════════════════
-            ÉTAPE 4 : CALENDRIER GOOGLE CALENDAR EN TEMPS RÉEL
+            ÉTAPE 2 : CALENDRIER GOOGLE CALENDAR EN TEMPS RÉEL (CLIC DIRECT SUR CRÉNEAU)
            ═══════════════════════════════════════════════════════════════ */}
-        {step === 4 && (
+        {step === 2 && (
           <div>
-            <h3 style={{ fontSize: 'clamp(1.18rem, 3.5vw, 1.45rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.35rem' }}>
-              4. Choisissez votre jour &amp; créneau de visite (Agenda en direct)
+            <h3 style={{ fontSize: 'clamp(1.18rem, 3.5vw, 1.45rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.3rem' }}>
+              2. Choisissez votre jour puis cliquez sur un créneau disponible
             </h3>
-            <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 1.2rem' }}>
-              Visite technique &amp; dimensionnement gratuit sur place (~45 min) du lundi au samedi.
+            <p style={{ fontSize: '0.87rem', color: '#64748B', margin: '0 0 1.15rem' }}>
+              Visite technique &amp; devis gratuit sur place (~45 min) du lundi au samedi.
             </p>
 
             <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
-                gap: '1.25rem',
-                marginBottom: '1.35rem',
+                gap: '1.2rem',
+                marginBottom: '1.2rem',
               }}
             >
               {/* Grille Calendrier Mensuel */}
@@ -1151,7 +845,7 @@ export default function DevisInstallationWizard() {
                 {!selectedDate ? (
                   <div style={{ textAlign: 'center', color: '#64748B', fontSize: '0.88rem', padding: '1.5rem 0.5rem' }}>
                     <CalendarIcon size={28} color="#0091DA" style={{ margin: '0 auto 0.5rem' }} />
-                    <div>Cliquez d&apos;abord sur une date dans le calendrier pour voir nos créneaux disponibles en direct.</div>
+                    <div>Cliquez sur une date à gauche pour afficher nos créneaux libres en direct.</div>
                   </div>
                 ) : loadingSlots ? (
                   <div style={{ textAlign: 'center', color: '#0091DA', fontSize: '0.88rem', fontWeight: 700, padding: '1.5rem 0.5rem' }}>
@@ -1160,8 +854,8 @@ export default function DevisInstallationWizard() {
                   </div>
                 ) : (
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0F172A', marginBottom: '0.75rem' }}>
-                      Créneaux du{' '}
+                    <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0F172A', marginBottom: '0.75rem' }}>
+                      Cliquez sur l&apos;horaire qui vous arrange le{' '}
                       {new Date(`${selectedDate}T12:00:00Z`).toLocaleDateString('fr-FR', {
                         weekday: 'long',
                         day: 'numeric',
@@ -1177,19 +871,19 @@ export default function DevisInstallationWizard() {
                             key={slot.id}
                             type="button"
                             disabled={!slot.available}
-                            onClick={() => setSelectedTimeSlot(slot.label)}
+                            onClick={() => handleSelectTimeSlotAndAdvance(slot.label)}
                             style={{
-                              padding: '0.8rem 0.65rem',
+                              padding: '0.85rem 0.65rem',
                               borderRadius: '0.7rem',
                               border: active
                                 ? '2px solid #059669'
                                 : slot.available
-                                  ? '1.5px solid #CBD5E1'
+                                  ? '1.5px solid #0091DA'
                                   : '1px solid #E2E8F0',
                               background: active ? '#ECFDF5' : slot.available ? '#FFFFFF' : '#F1F5F9',
                               color: active ? '#065F46' : slot.available ? '#0F172A' : '#94A3B8',
                               fontWeight: 800,
-                              fontSize: '0.85rem',
+                              fontSize: '0.86rem',
                               cursor: slot.available ? 'pointer' : 'not-allowed',
                               textDecoration: slot.available ? 'none' : 'line-through',
                               display: 'flex',
@@ -1198,7 +892,7 @@ export default function DevisInstallationWizard() {
                               gap: '0.35rem',
                             }}
                           >
-                            <Clock size={15} />
+                            <Clock size={15} color={slot.available ? '#0091DA' : '#94A3B8'} />
                             {slot.label}
                           </button>
                         );
@@ -1209,64 +903,38 @@ export default function DevisInstallationWizard() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => goToStep(3)}
-                style={{
-                  padding: '0.75rem 1.2rem',
-                  borderRadius: '0.7rem',
-                  border: '1px solid #CBD5E1',
-                  background: '#FFFFFF',
-                  color: '#334155',
-                  fontWeight: 700,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                }}
-              >
-                <ChevronLeft size={17} /> Retour
-              </button>
-
-              <button
-                type="button"
-                disabled={!selectedDate || !selectedTimeSlot}
-                onClick={() => goToStep(5)}
-                style={{
-                  padding: '0.8rem 1.6rem',
-                  borderRadius: '0.75rem',
-                  border: 'none',
-                  background:
-                    selectedDate && selectedTimeSlot
-                      ? 'linear-gradient(135deg, #0091DA 0%, #006BA6 100%)'
-                      : '#CBD5E1',
-                  color: '#FFFFFF',
-                  fontWeight: 800,
-                  fontSize: '0.95rem',
-                  cursor: selectedDate && selectedTimeSlot ? 'pointer' : 'not-allowed',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                }}
-              >
-                Dernière étape : Vos coordonnées <ChevronRight size={18} />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => goToStep(1)}
+              style={{
+                padding: '0.7rem 1.15rem',
+                borderRadius: '0.7rem',
+                border: '1px solid #CBD5E1',
+                background: '#FFFFFF',
+                color: '#334155',
+                fontWeight: 700,
+                fontSize: '0.86rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <ChevronLeft size={17} /> Changer le type de clim
+            </button>
           </div>
         )}
 
         {/* ═══════════════════════════════════════════════════════════════
-            ÉTAPE 5 : COORDONNÉES CLIENT (PORTABLE OU FIXE + VILLES ENTRETIEN 13)
+            ÉTAPE 3 : COORDONNÉES CLIENT (PORTABLE OU FIXE + VILLES ENTRETIEN 13)
            ═══════════════════════════════════════════════════════════════ */}
-        {step === 5 && (
+        {step === 3 && (
           <form onSubmit={handleSubmit}>
-            <h3 style={{ fontSize: 'clamp(1.18rem, 3.5vw, 1.45rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.35rem' }}>
-              5. Où devons-nous intervenir pour votre étude &amp; dimensionnement ?
+            <h3 style={{ fontSize: 'clamp(1.18rem, 3.5vw, 1.45rem)', fontWeight: 800, color: '#0F172A', margin: '0 0 0.3rem' }}>
+              3. Vos coordonnées pour confirmer le rendez-vous
             </h3>
-            <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 1.2rem' }}>
-              Créneau sélectionné :{' '}
+            <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 1rem' }}>
+              Créneau retenu :{' '}
               <strong style={{ color: '#059669' }}>
                 {new Date(`${selectedDate}T12:00:00Z`).toLocaleDateString('fr-FR', {
                   weekday: 'long',
@@ -1283,8 +951,8 @@ export default function DevisInstallationWizard() {
                 background: '#ECFDF5',
                 border: '1px solid #A7F3D0',
                 borderRadius: '0.9rem',
-                padding: '0.85rem 1rem',
-                marginBottom: '1.15rem',
+                padding: '0.8rem 1rem',
+                marginBottom: '1.1rem',
                 fontSize: '0.82rem',
                 color: '#064E3B',
                 display: 'flex',
@@ -1296,8 +964,7 @@ export default function DevisInstallationWizard() {
             >
               <div style={{ flex: '1 1 320px', lineHeight: 1.45 }}>
                 <strong>🤝 Zéro démarchage commercial :</strong> c&apos;est directement{' '}
-                <strong>Maroan Gharib (artisan frigoriste certifié à Miramas)</strong> qui réalise votre étude sur place.
-                Vos coordonnées restent 100 % confidentielles.
+                <strong>Maroan Gharib (artisan frigoriste certifié à Miramas)</strong> qui réalise votre étude gratuite sur place.
               </div>
               <a
                 href="tel:0413414901"
@@ -1325,8 +992,8 @@ export default function DevisInstallationWizard() {
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                gap: '0.95rem',
-                marginBottom: '1rem',
+                gap: '0.9rem',
+                marginBottom: '0.95rem',
               }}
             >
               <div>
@@ -1376,8 +1043,8 @@ export default function DevisInstallationWizard() {
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-                gap: '0.95rem',
-                marginBottom: '1rem',
+                gap: '0.9rem',
+                marginBottom: '0.95rem',
               }}
             >
               <div>
@@ -1436,27 +1103,27 @@ export default function DevisInstallationWizard() {
               </div>
             </div>
 
-            <div style={{ marginBottom: '1.2rem' }}>
+            <div style={{ marginBottom: '1.15rem' }}>
               <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '0.3rem' }}>
-                Précisions utiles (optionnel : combles accessibles, étage, marque souhaitée Daikin / Mitsubishi…)
+                Précision éventuelle (optionnel)
               </label>
-              <textarea
-                rows={2}
-                placeholder="Ex: Maison plain-pied avec combles accessibles, souhait d'un gainable silencieux..."
+              <input
+                type="text"
+                placeholder="Ex: Maison plain-pied avec combles accessibles, marque Daikin souhaitée..."
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                style={{ width: '100%', padding: '0.65rem 0.8rem', borderRadius: '0.6rem', border: '1.5px solid #CBD5E1', fontSize: '0.9rem', resize: 'vertical' }}
+                style={{ width: '100%', padding: '0.65rem 0.8rem', borderRadius: '0.6rem', border: '1.5px solid #CBD5E1', fontSize: '0.9rem' }}
               />
             </div>
 
-            {/* Bloc Réassurance (Avis Google cliquable + Badge Expert Vérifié Gainable.fr + Garantie Décennale) */}
+            {/* Bloc Réassurance (Avis Google cliquable sans signe "+" + Badge Expert Vérifié Gainable.fr) */}
             <div
               style={{
                 background: '#F8FAFC',
                 border: '1px solid #E2E8F0',
                 borderRadius: '0.95rem',
-                padding: '0.95rem 1.1rem',
-                marginBottom: '1.35rem',
+                padding: '0.9rem 1.05rem',
+                marginBottom: '1.25rem',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -1467,7 +1134,7 @@ export default function DevisInstallationWizard() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', fontSize: '0.81rem', color: '#334155' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800, color: '#0F172A', flexWrap: 'wrap' }}>
                   <Star size={16} fill="#F59E0B" color="#F59E0B" />
-                  <span>5,0/5 (+212 Avis Google vérifiés) • Déplacement &amp; Devis 100 % Gratuits</span>
+                  <span>5,0/5 (plus de 200 avis Google vérifiés) • Déplacement &amp; Devis 100 % Gratuits</span>
                   <a
                     href="https://share.google/sLKMxADrGA36sYOhR"
                     target="_blank"
@@ -1489,15 +1156,15 @@ export default function DevisInstallationWizard() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={() => goToStep(4)}
+                onClick={() => goToStep(2)}
                 style={{
-                  padding: '0.75rem 1.2rem',
+                  padding: '0.75rem 1.15rem',
                   borderRadius: '0.7rem',
                   border: '1px solid #CBD5E1',
                   background: '#FFFFFF',
                   color: '#334155',
                   fontWeight: 700,
-                  fontSize: '0.88rem',
+                  fontSize: '0.86rem',
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -1511,7 +1178,7 @@ export default function DevisInstallationWizard() {
                 type="submit"
                 disabled={submitting}
                 style={{
-                  padding: '0.9rem 1.85rem',
+                  padding: '0.9rem 1.8rem',
                   borderRadius: '0.8rem',
                   border: 'none',
                   background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
@@ -1525,18 +1192,18 @@ export default function DevisInstallationWizard() {
                   gap: '0.5rem',
                 }}
               >
-                {submitting ? 'Confirmation en cours...' : '✅ Confirmer mon RDV de Dimensionnement (0 €)'}
+                {submitting ? 'Confirmation en cours...' : '✅ Confirmer mon RDV Gratuit (0 €)'}
               </button>
             </div>
           </form>
         )}
 
-        {/* Pied de configurateur permanent : appel direct ou vérification Avis Google à chaque étape */}
-        {step < 5 && (
+        {/* Pied de configurateur permanent : appel direct ou vérification Avis Google */}
+        {step < 3 && (
           <div
             style={{
-              marginTop: '1.35rem',
-              paddingTop: '0.95rem',
+              marginTop: '1.25rem',
+              paddingTop: '0.9rem',
               borderTop: '1px dashed #E2E8F0',
               display: 'flex',
               justifyContent: 'space-between',
@@ -1558,7 +1225,7 @@ export default function DevisInstallationWizard() {
                   data-track="click-google-reviews"
                   style={{ color: '#006BA6', fontWeight: 800, textDecoration: 'underline' }}
                 >
-                  ⭐ Voir nos +212 avis Google (5,0/5) ↗
+                  ⭐ Voir nos plus de 200 avis Google (5,0/5) ↗
                 </a>
               </span>
             </div>

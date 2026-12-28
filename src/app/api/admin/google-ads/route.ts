@@ -241,6 +241,43 @@ function buildCampaignProposalConfig(params: {
           : [];
       }),
     ],
+    devis: [
+      'installation climatisation',
+      'installateur climatisation',
+      'entreprise climatisation',
+      'pose de climatisation',
+      'pose climatisation',
+      'devis climatisation',
+      'devis installation climatisation',
+      'devis pose climatisation',
+      'installation climatisation maison',
+      'installation climatisation appartement',
+      'installation climatisation multi split',
+      'installation multi split',
+      'pose climatisation split',
+      'installateur climatisation daikin',
+      'installateur climatisation mitsubishi',
+      'installation pompe a chaleur air air',
+      'devis pompe a chaleur air air',
+      'climatisation bureau entreprise',
+      // Variantes départementales 13 / Bouches-du-Rhône
+      'installation climatisation bouches du rhone',
+      'installation climatisation reversible 13',
+      'installation climatisation gainable 13',
+      'installateur climatisation 13',
+      // Variantes locales sur les 52 communes sélectionnées
+      ...geoCities.flatMap((city) => {
+        const cleanCity = normalizeCityKw(city);
+        return cleanCity
+          ? [
+              `installation climatisation ${cleanCity}`,
+              `installation climatisation reversible ${cleanCity}`,
+              `installation climatisation gainable ${cleanCity}`,
+              `installateur climatisation ${cleanCity}`,
+            ]
+          : [];
+      }),
+    ],
     'pac-air-eau': [
       'entretien pompe à chaleur air eau',
       'entretien pac air eau obligatoire',
@@ -344,7 +381,25 @@ function buildCampaignProposalConfig(params: {
           trimMax('Mono-Split & Multi-Split', 30),
           trimMax('Réservez Votre Créneau RDV', 30),
           trimMax('Expert Vérifié Gainable.fr', 30),
-          trimMax('Plus de 212 Avis 5 Étoiles', 30),
+          trimMax('Plus de 200 Avis 5 Étoiles', 30),
+          trimMax('Daikin, Mitsubishi, Atlantic', 30),
+          trimMax('Garantie Décennale Incluse', 30),
+          trimMax('Frigoriste Certifié (13)', 30),
+          trimMax('Configurateur Clim en Ligne', 30),
+        ]
+      : serviceId === 'preventive'
+      ? [
+          trimMax('Installation Clim Réversible', 30),
+          trimMax('Installation Clim Gainable', 30),
+          'Clim {LOCATION(City):Bouches-du-Rhône}',
+          trimMax('Étude & Devis Clim sur Place', 30),
+          trimMax('Dimensionnement Gratuit RDV', 30),
+          trimMax('Maison, Appartement & Société', 30),
+          trimMax('Gainable Invisible & Airzone', 30),
+          trimMax('Mono-Split & Multi-Split', 30),
+          trimMax('Réservez Votre Créneau RDV', 30),
+          trimMax('Expert Vérifié Gainable.fr', 30),
+          trimMax('Plus de 200 Avis 5 Étoiles', 30),
           trimMax('Daikin, Mitsubishi, Atlantic', 30),
           trimMax('Garantie Décennale Incluse', 30),
           trimMax('Frigoriste Certifié (13)', 30),
@@ -394,7 +449,7 @@ function buildCampaignProposalConfig(params: {
             90
           ),
           trimMax(
-            'Expert Vérifié Gainable.fr et +200 avis Google 5 étoiles dans les Bouches-du-Rhône (13).',
+            'Expert Vérifié Gainable.fr, plus de 200 avis Google 5 étoiles dans les Bouches-du-Rhône.',
             90
           ),
           trimMax(

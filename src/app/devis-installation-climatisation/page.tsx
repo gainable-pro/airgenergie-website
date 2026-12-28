@@ -47,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const title =
     'Devis & Installation Climatisation Réversible & Gainable (13) | Étude Gratuite & RDV en Ligne';
   const description =
-    'Installation de climatisation réversible et climatisation gainable dans les Bouches-du-Rhône (13). Configurez votre bien (Maison, Appartement, Société) et réservez en direct votre RDV gratuit de dimensionnement avec un Expert Vérifié Gainable.fr (+212 avis Google 5★).';
+    'Installation de climatisation réversible et climatisation gainable dans les Bouches-du-Rhône (13). Configurez votre bien (Maison, Appartement, Société) et réservez en direct votre RDV gratuit de dimensionnement avec un Expert Vérifié Gainable.fr (plus de 200 avis Google 5★).';
 
   return {
     title,
@@ -236,7 +236,7 @@ export default function DevisInstallationClimatisationPage() {
                   }}
                 >
                   <Star size={14} fill="#F59E0B" color="#F59E0B" />
-                  <span>5,0/5 sur Google (+212 avis vérifiés)</span>
+                  <span>5,0/5 sur Google (plus de 200 avis vérifiés)</span>
                   <ExternalLink size={12} color="#0091DA" />
                 </a>
               </div>
