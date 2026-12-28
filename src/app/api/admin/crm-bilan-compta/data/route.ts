@@ -142,7 +142,10 @@ export async function GET(request: NextRequest) {
   const [progbatToken, cacheRowsRes, leadsRes, customersRes, equipmentsRes, bookingsRes, paymentsRes, costsRes, goalsRes, adsRes, funnelRes] =
     await Promise.all([
       resolveProgbatToken(ctx.db),
-      ctx.db.from('am_crm_cache').select('cache_key, payload, updated_at').in('cache_key', ['bank_reconciliation', 'progbat_cache']),
+      ctx.db
+        .from('am_crm_cache')
+        .select('cache_key, payload, updated_at')
+        .in('cache_key', ['bank_reconciliation', 'progbat_cache', 'accounting_bilan_archive']),
       ctx.db.from('leads').select('*').order('created_at', { ascending: false }),
       ctx.db.from('am_customers').select('*').order('created_at', { ascending: false }),
       ctx.db.from('am_customer_equipments').select('*').order('next_recommended_date', { ascending: true, nullsFirst: false }),
@@ -157,8 +160,10 @@ export async function GET(request: NextRequest) {
   const cacheRows = cacheRowsRes.data || [];
   const bankRow = cacheRows.find((r) => r.cache_key === 'bank_reconciliation');
   const progbatRow = cacheRows.find((r) => r.cache_key === 'progbat_cache');
+  const accountingRow = cacheRows.find((r) => r.cache_key === 'accounting_bilan_archive');
 
   const bankRecon = bankRow ? decodeCachePayload<Record<string, unknown>>(bankRow.payload) : null;
+  const accounting = accountingRow ? decodeCachePayload<Record<string, unknown>>(accountingRow.payload) : null;
   let progbat = progbatRow ? decodeCachePayload<Record<string, unknown>>(progbatRow.payload) : null;
 
   const syncedAtStr = typeof progbat?.syncedAt === 'string' ? progbat.syncedAt : progbatRow?.updated_at || null;
@@ -243,6 +248,7 @@ export async function GET(request: NextRequest) {
     progbat: progbat || EMPTY_PROGBAT,
     supabase,
     bankRecon,
+    accounting,
   });
   return applyRefreshedAdminCookies(res, ctx);
 }
