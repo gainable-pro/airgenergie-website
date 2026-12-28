@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedAdminCookies, verifyAdminRequest } from '@/lib/admin-auth';
+import { resolveProgbatToken } from '@/lib/progbat-admin';
 
 const PROGBAT_API_URL = (process.env.PROGBAT_API_URL || 'https://api.progbat.com/v2').replace(/\/+$/, '');
 
-async function progbatJson(endpoint: string) {
-  const token = process.env.PROGBAT_API_TOKEN || process.env.PROGBAT_API_KEY || '';
+async function progbatJson(token: string, endpoint: string) {
   const res = await fetch(`${PROGBAT_API_URL}${endpoint}`, {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -30,6 +30,11 @@ export async function GET(
     return NextResponse.json({ error: 'Non autorisé' }, { status: 401 });
   }
 
+  const token = await resolveProgbatToken(ctx.db);
+  if (!token) {
+    return NextResponse.json({ error: 'Jeton API ProGBat non configuré' }, { status: 500 });
+  }
+
   const { slug } = await context.params;
   const [resource, rawId, subAction] = slug || [];
   const id = String(rawId || '').replace(/[^0-9]/g, '');
@@ -39,9 +44,7 @@ export async function GET(
   }
 
   try {
-    // 1. PDF officiel d'une facture : /api/admin/crm-bilan-compta/progbat/bill/:id/pdf
     if (resource === 'bill' && subAction === 'pdf') {
-      const token = process.env.PROGBAT_API_TOKEN || process.env.PROGBAT_API_KEY || '';
       const upstream = await fetch(`${PROGBAT_API_URL}/company/bills/${id}/pdf`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
@@ -62,33 +65,29 @@ export async function GET(
       return applyRefreshedAdminCookies(pdfRes, ctx);
     }
 
-    // 2. Détail facture : /api/admin/crm-bilan-compta/progbat/bill/:id
     if (resource === 'bill') {
-      const detail = await progbatJson(`/company/bills/${id}`);
+      const detail = await progbatJson(token, `/company/bills/${id}`);
       return applyRefreshedAdminCookies(NextResponse.json(detail), ctx);
     }
 
-    // 3. Détail devis + synthèse : /api/admin/crm-bilan-compta/progbat/quote/:id
     if (resource === 'quote') {
       const [detail, synthesis] = await Promise.all([
-        progbatJson(`/company/quotes/${id}`),
-        progbatJson(`/company/quotes/${id}/synthesis`).catch(() => null),
+        progbatJson(token, `/company/quotes/${id}`),
+        progbatJson(token, `/company/quotes/${id}/synthesis`).catch(() => null),
       ]);
       return applyRefreshedAdminCookies(NextResponse.json({ detail, synthesis }), ctx);
     }
 
-    // 4. Détail facture fournisseur : /api/admin/crm-bilan-compta/progbat/supplier-bill/:id
     if (resource === 'supplier-bill') {
-      const detail = await progbatJson(`/company/supplier-bills/${id}`);
+      const detail = await progbatJson(token, `/company/supplier-bills/${id}`);
       return applyRefreshedAdminCookies(NextResponse.json(detail), ctx);
     }
 
-    // 5. Détail tiers : /api/admin/crm-bilan-compta/progbat/third/:id
     if (resource === 'third') {
       const [third, addresses, contacts] = await Promise.all([
-        progbatJson(`/company/thirds/${id}`),
-        progbatJson(`/company/thirds/${id}/addresses`).catch(() => []),
-        progbatJson(`/company/thirds/${id}/contacts`).catch(() => []),
+        progbatJson(token, `/company/thirds/${id}`),
+        progbatJson(token, `/company/thirds/${id}/addresses`).catch(() => []),
+        progbatJson(token, `/company/thirds/${id}/contacts`).catch(() => []),
       ]);
       return applyRefreshedAdminCookies(NextResponse.json({ third, addresses, contacts }), ctx);
     }

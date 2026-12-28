@@ -2,16 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import zlib from 'node:zlib';
 import { applyRefreshedAdminCookies, verifyAdminRequest } from '@/lib/admin-auth';
 import { deduplicateHistoricalBookings } from '@/lib/booking-cleaners';
+import { resolveProgbatToken } from '@/lib/progbat-admin';
 
 export const maxDuration = 60;
 
 const PROGBAT_API_URL = (process.env.PROGBAT_API_URL || 'https://api.progbat.com/v2').replace(/\/+$/, '');
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
-async function progbatGet(endpoint: string): Promise<unknown> {
-  const token = process.env.PROGBAT_API_TOKEN || process.env.PROGBAT_API_KEY || '';
+async function progbatGet(token: string, endpoint: string): Promise<unknown> {
   if (!token) {
-    throw new Error('PROGBAT_API_TOKEN manquant sur le serveur');
+    throw new Error('PROGBAT_API_TOKEN manquant');
   }
   const url = `${PROGBAT_API_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
   const res = await fetch(url, {
@@ -28,12 +28,12 @@ async function progbatGet(endpoint: string): Promise<unknown> {
   return res.json();
 }
 
-async function fetchAllPages(endpoint: string, limit = 100, maxPages = 40): Promise<unknown[]> {
+async function fetchAllPages(token: string, endpoint: string, limit = 100, maxPages = 40): Promise<unknown[]> {
   const results: unknown[] = [];
   let offset = 0;
   for (let page = 0; page < maxPages; page++) {
     const sep = endpoint.includes('?') ? '&' : '?';
-    const batch = await progbatGet(`${endpoint}${sep}limit=${limit}&offset=${offset}`);
+    const batch = await progbatGet(token, `${endpoint}${sep}limit=${limit}&offset=${offset}`);
     if (!Array.isArray(batch) || batch.length === 0) break;
     results.push(...batch);
     if (batch.length < limit) break;
@@ -61,30 +61,30 @@ function encodeCachePayload(data: unknown): { gzip_b64: string } {
   return { gzip_b64: gz.toString('base64') };
 }
 
-async function syncProgbatLive() {
+async function syncProgbatLive(token: string) {
   const t0 = Date.now();
   const [company, me, addresses, bankAccounts, taxes, boards, bills, quotes] = await Promise.all([
-    progbatGet('/clients/me').catch(() => null),
-    progbatGet('/me').catch(() => null),
-    progbatGet('/company/addresses').catch(() => []),
-    progbatGet('/company/bank-accounts').catch(() => []),
-    progbatGet('/company/taxes').catch(() => []),
-    progbatGet('/company/boards').catch(() => []),
-    fetchAllPages('/company/bills'),
-    fetchAllPages('/company/quotes'),
+    progbatGet(token, '/clients/me').catch(() => null),
+    progbatGet(token, '/me').catch(() => null),
+    progbatGet(token, '/company/addresses').catch(() => []),
+    progbatGet(token, '/company/bank-accounts').catch(() => []),
+    progbatGet(token, '/company/taxes').catch(() => []),
+    progbatGet(token, '/company/boards').catch(() => []),
+    fetchAllPages(token, '/company/bills'),
+    fetchAllPages(token, '/company/quotes'),
   ]);
 
   const [supplierBills, businesses, yards, elements, structures, clients, suppliers, prospects, transactions] =
     await Promise.all([
-      fetchAllPages('/company/supplier-bills'),
-      fetchAllPages('/company/business'),
-      fetchAllPages('/company/yards'),
-      fetchAllPages('/company/library/elements'),
-      fetchAllPages('/company/library/structures'),
-      fetchAllPages('/company/thirds?type=2'),
-      fetchAllPages('/company/thirds?type=1'),
-      fetchAllPages('/company/thirds?type=4'),
-      fetchAllPages('/company/transactions').catch(() => []),
+      fetchAllPages(token, '/company/supplier-bills'),
+      fetchAllPages(token, '/company/business'),
+      fetchAllPages(token, '/company/yards'),
+      fetchAllPages(token, '/company/library/elements'),
+      fetchAllPages(token, '/company/library/structures'),
+      fetchAllPages(token, '/company/thirds?type=2'),
+      fetchAllPages(token, '/company/thirds?type=1'),
+      fetchAllPages(token, '/company/thirds?type=4'),
+      fetchAllPages(token, '/company/transactions').catch(() => []),
     ]);
 
   return {
@@ -110,6 +110,27 @@ async function syncProgbatLive() {
   };
 }
 
+const EMPTY_PROGBAT = {
+  syncedAt: null,
+  company: null,
+  me: null,
+  addresses: [],
+  bankAccounts: [],
+  taxes: [],
+  boards: [],
+  bills: [],
+  quotes: [],
+  supplierBills: [],
+  businesses: [],
+  yards: [],
+  elements: [],
+  structures: [],
+  clients: [],
+  suppliers: [],
+  prospects: [],
+  transactions: [],
+};
+
 export async function GET(request: NextRequest) {
   const ctx = await verifyAdminRequest();
   if (!ctx) {
@@ -118,8 +139,9 @@ export async function GET(request: NextRequest) {
 
   const forceRefresh = request.nextUrl.searchParams.get('refresh') === '1';
 
-  const [cacheRowsRes, leadsRes, customersRes, equipmentsRes, bookingsRes, paymentsRes, costsRes, goalsRes, adsRes] =
+  const [progbatToken, cacheRowsRes, leadsRes, customersRes, equipmentsRes, bookingsRes, paymentsRes, costsRes, goalsRes, adsRes] =
     await Promise.all([
+      resolveProgbatToken(ctx.db),
       ctx.db.from('am_crm_cache').select('cache_key, payload, updated_at').in('cache_key', ['bank_reconciliation', 'progbat_cache']),
       ctx.db.from('leads').select('*').order('created_at', { ascending: false }),
       ctx.db.from('am_customers').select('*').order('created_at', { ascending: false }),
@@ -141,9 +163,9 @@ export async function GET(request: NextRequest) {
   const syncedAtStr = typeof progbat?.syncedAt === 'string' ? progbat.syncedAt : progbatRow?.updated_at || null;
   const cacheAgeMs = syncedAtStr ? Date.now() - new Date(syncedAtStr).getTime() : Infinity;
 
-  if ((forceRefresh || !progbat || cacheAgeMs > CACHE_TTL_MS) && process.env.PROGBAT_API_TOKEN) {
+  if ((forceRefresh || !progbat || cacheAgeMs > CACHE_TTL_MS) && progbatToken) {
     try {
-      const freshProgbat = await syncProgbatLive();
+      const freshProgbat = await syncProgbatLive(progbatToken);
       progbat = freshProgbat;
       await ctx.db.from('am_crm_cache').upsert(
         {
@@ -191,6 +213,10 @@ export async function GET(request: NextRequest) {
     funnel_summary: [],
   };
 
-  const res = NextResponse.json({ progbat, supabase, bankRecon });
+  const res = NextResponse.json({
+    progbat: progbat || EMPTY_PROGBAT,
+    supabase,
+    bankRecon,
+  });
   return applyRefreshedAdminCookies(res, ctx);
 }

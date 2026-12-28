@@ -25,6 +25,20 @@ export interface ServerConversionResult {
   errorDetail?: string;
 }
 
+function normalizeEmailForGoogle(email: string): string {
+  const clean = email.trim().toLowerCase();
+  const parts = clean.split('@');
+  if (parts.length !== 2) return clean;
+  let [local, domain] = parts;
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    const plusIdx = local.indexOf('+');
+    if (plusIdx > 0) local = local.slice(0, plusIdx);
+    local = local.replace(/\./g, '');
+    domain = 'gmail.com';
+  }
+  return `${local}@${domain}`;
+}
+
 function sha256Normalized(value: string): string {
   return crypto.createHash('sha256').update(value.trim().toLowerCase(), 'utf8').digest('hex');
 }
@@ -150,7 +164,7 @@ export async function sendGoogleAdsServerConversion(
   const userIdentifiers: Array<Record<string, string>> = [];
   if (input.consentAdsGranted) {
     if (input.clientEmail && input.clientEmail.includes('@')) {
-      userIdentifiers.push({ emailAddress: sha256Normalized(input.clientEmail) });
+      userIdentifiers.push({ emailAddress: sha256Normalized(normalizeEmailForGoogle(input.clientEmail)) });
     }
     if (input.clientPhone) {
       const e164 = normalizePhoneE164(input.clientPhone);
@@ -227,7 +241,7 @@ export async function sendGoogleAdsServerConversion(
       validateOnly,
     };
 
-    const uploadRes = await fetch('https://datamanager.googleapis.com/v1/events:ingest', {
+    let uploadRes = await fetch('https://datamanager.googleapis.com/v1/events:ingest', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${access_token}`,
@@ -237,7 +251,36 @@ export async function sendGoogleAdsServerConversion(
       body: JSON.stringify(ingestPayload),
     });
 
-    const rawBody = await uploadRes.text();
+    let rawBody = await uploadRes.text();
+
+    // Si Google rejette le formatage de userData (400) mais qu'un gclid/gbraid/wbraid valide est présent,
+    // on retente immédiatement avec l'identifiant publicitaire seul pour ne jamais perdre la conversion.
+    if (!uploadRes.ok && uploadRes.status === 400 && Object.keys(adIdentifiers).length > 0 && userIdentifiers.length > 0) {
+      const fallbackEvent: Record<string, unknown> = {
+        eventSource: 'WEB',
+        eventTimestamp: formatRfc3339(input.eventTimestampIso),
+        transactionId: input.transactionId,
+        conversionValue: Number(input.conversionValueEur.toFixed(2)),
+        currency: 'EUR',
+        adIdentifiers,
+      };
+      const fallbackPayload: Record<string, unknown> = {
+        destinations: ingestPayload.destinations,
+        events: [fallbackEvent],
+        consent: ingestPayload.consent,
+        validateOnly,
+      };
+      uploadRes = await fetch('https://datamanager.googleapis.com/v1/events:ingest', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${access_token}`,
+          'Content-Type': 'application/json',
+          'x-goog-user-project': creds.projectId,
+        },
+        body: JSON.stringify(fallbackPayload),
+      });
+      rawBody = await uploadRes.text();
+    }
     if (!uploadRes.ok) {
       const isScopeError =
         uploadRes.status === 403 && rawBody.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT');
