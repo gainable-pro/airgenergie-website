@@ -160,6 +160,7 @@ export async function runLiveGoogleAdsDeepAudit(db: SupabaseClient, existingAuth
       `
         SELECT
           campaign.id,
+          campaign.advertising_channel_type,
           user_location_view.country_criterion_id,
           user_location_view.targeting_location,
           segments.geo_target_city,
@@ -322,6 +323,7 @@ export async function runLiveGoogleAdsDeepAudit(db: SupabaseClient, existingAuth
       `
         SELECT
           campaign.id,
+          campaign.status,
           campaign_asset.field_type,
           campaign_asset.status,
           asset.id,
@@ -646,4 +648,412 @@ export async function runLiveGoogleAdsDeepAudit(db: SupabaseClient, existingAuth
   );
 
   return { ok: true, auditedAt: payload.auditedAt };
+}
+
+export async function applyValidatedEntretienOptimizations(db: SupabaseClient) {
+  const auth = await resolveGoogleAdsReadOnlyAuth(db);
+  if (!auth) {
+    return { ok: false, error: 'OAuth Google Ads indisponible' };
+  }
+
+  const campaignId = '24616223923';
+  const campaignRes = `customers/${auth.customerId}/campaigns/${campaignId}`;
+  const baseUrl = `https://googleads.googleapis.com/v26/customers/${auth.customerId}`;
+  const headers = {
+    Authorization: `Bearer ${auth.accessToken}`,
+    'Content-Type': 'application/json',
+    'x-goog-user-project': auth.projectId,
+  };
+
+  const report = {
+    addedPositiveKeywords: 0,
+    skippedExistingPositiveKeywords: 0,
+    addedNegativeKeywords: 0,
+    skippedExistingNegativeKeywords: 0,
+    callAssetAttached: false,
+    calloutsAttached: 0,
+    structuredSnippetAttached: false,
+    rsaHeadline15Added: false,
+    warnings: [] as string[],
+  };
+
+  // 1. Trouver le groupe d'annonces actif + les mots-clés positifs & négatifs existants + l'annonce RSA active
+  const [agSearch, posKwSearch, negKwSearch, rsaSearch, existingAssetsSearch] = await Promise.all([
+    gaqlSearchSafe(
+      auth,
+      `
+        SELECT campaign.id, ad_group.id, ad_group.resource_name, ad_group.name, ad_group.status
+        FROM ad_group
+        WHERE campaign.id = ${campaignId}
+          AND ad_group.status = 'ENABLED'
+        LIMIT 5
+      `
+    ),
+    gaqlSearchSafe(
+      auth,
+      `
+        SELECT campaign.id, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type
+        FROM ad_group_criterion
+        WHERE campaign.id = ${campaignId}
+          AND ad_group_criterion.type = 'KEYWORD'
+          AND ad_group_criterion.negative = FALSE
+          AND ad_group_criterion.status != 'REMOVED'
+      `
+    ),
+    gaqlSearchSafe(
+      auth,
+      `
+        SELECT campaign.id, campaign_criterion.keyword.text, campaign_criterion.keyword.match_type
+        FROM campaign_criterion
+        WHERE campaign.id = ${campaignId}
+          AND campaign_criterion.type = 'KEYWORD'
+          AND campaign_criterion.negative = TRUE
+          AND campaign_criterion.status != 'REMOVED'
+      `
+    ),
+    gaqlSearchSafe(
+      auth,
+      `
+        SELECT
+          campaign.id,
+          ad_group_ad.status,
+          ad_group_ad.ad.id,
+          ad_group_ad.ad.resource_name,
+          ad_group_ad.ad.responsive_search_ad.headlines,
+          ad_group_ad.ad.responsive_search_ad.descriptions
+        FROM ad_group_ad
+        WHERE campaign.id = ${campaignId}
+          AND ad_group_ad.status = 'ENABLED'
+          AND ad_group_ad.ad.type = 'RESPONSIVE_SEARCH_AD'
+        LIMIT 5
+      `
+    ),
+    gaqlSearchSafe(
+      auth,
+      `
+        SELECT
+          campaign.id,
+          campaign_asset.field_type,
+          campaign_asset.status,
+          asset.callout_asset.callout_text,
+          asset.call_asset.phone_number,
+          asset.structured_snippet_asset.header
+        FROM campaign_asset
+        WHERE campaign.id = ${campaignId}
+          AND campaign_asset.status != 'REMOVED'
+      `
+    ),
+  ]);
+
+  const activeAdGroupRes = agSearch.results[0]?.adGroup?.resourceName as string | undefined;
+  if (!activeAdGroupRes) {
+    return { ok: false, error: 'Groupe d’annonces actif introuvable sur la campagne 24616223923' };
+  }
+
+  // A. Ajouter les 9 pépites commerciales en [EXACT] et "PHRASE"
+  const NEW_POSITIVE_KWS = [
+    'nettoyage climatisation prix',
+    'tarif entretien climatisation',
+    'tarif entretien climatisation maison',
+    'tarif entretien climatisation reversible',
+    'tarif nettoyage climatisation',
+    'tarif entretien climatisation gainable',
+    'entretien climatisation gainable prix',
+    'entretien climatisation annuel',
+    'entretien climatisation obligatoire',
+  ];
+
+  const existingPosSet = new Set(
+    posKwSearch.results.map(
+      (r) =>
+        `${String(r.adGroupCriterion?.keyword?.matchType || '').toUpperCase()}::${String(
+          r.adGroupCriterion?.keyword?.text || ''
+        )
+          .trim()
+          .toLowerCase()}`
+    )
+  );
+
+  const posOps: GaqlRow[] = [];
+  for (const kw of NEW_POSITIVE_KWS) {
+    for (const mt of ['EXACT', 'PHRASE'] as const) {
+      const key = `${mt}::${kw.toLowerCase()}`;
+      if (existingPosSet.has(key)) {
+        report.skippedExistingPositiveKeywords++;
+      } else {
+        posOps.push({
+          create: {
+            adGroup: activeAdGroupRes,
+            status: 'ENABLED',
+            keyword: { text: kw, matchType: mt },
+          },
+        });
+      }
+    }
+  }
+
+  if (posOps.length > 0) {
+    const posRes = await fetch(`${baseUrl}/adGroupCriteria:mutate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ operations: posOps }),
+    });
+    if (posRes.ok) {
+      report.addedPositiveKeywords = posOps.length;
+    } else {
+      report.warnings.push(`Mots-clés positifs : ${(await posRes.text()).slice(0, 350)}`);
+    }
+  }
+
+  // B. Ajouter les 13 mots-clés négatifs validés (en PHRASE, sans kit/nettoyage/désinfection/désinfectant)
+  const NEW_NEGATIVE_KWS = [
+    'dépannage',
+    'depannage',
+    'réparation',
+    'reparation',
+    'réparateur',
+    'reparateur',
+    'panne',
+    'weldom',
+    'brico depot',
+    'pdf',
+    'beziers',
+    'carpentras',
+    'vaucluse',
+  ];
+
+  const existingNegSet = new Set(
+    negKwSearch.results.map((r) =>
+      String(r.campaignCriterion?.keyword?.text || '')
+        .trim()
+        .toLowerCase()
+    )
+  );
+
+  const negOps: GaqlRow[] = [];
+  for (const nkw of NEW_NEGATIVE_KWS) {
+    if (existingNegSet.has(nkw.toLowerCase())) {
+      report.skippedExistingNegativeKeywords++;
+    } else {
+      negOps.push({
+        create: {
+          campaign: campaignRes,
+          negative: true,
+          keyword: { text: nkw, matchType: 'PHRASE' },
+        },
+      });
+    }
+  }
+
+  if (negOps.length > 0) {
+    const negRes = await fetch(`${baseUrl}/campaignCriteria:mutate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ operations: negOps }),
+    });
+    if (negRes.ok) {
+      report.addedNegativeKeywords = negOps.length;
+    } else {
+      report.warnings.push(`Mots-clés négatifs : ${(await negRes.text()).slice(0, 350)}`);
+    }
+  }
+
+  // C1. Extension d'appel 04 13 41 49 01
+  const hasCallAsset = existingAssetsSearch.results.some((r) => r.campaignAsset?.fieldType === 'CALL');
+  if (!hasCallAsset) {
+    const callCreate = await fetch(`${baseUrl}/assets:mutate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        operations: [
+          {
+            create: {
+              name: 'Air G Energie — Appel Direct 04 13 41 49 01',
+              callAsset: {
+                countryCode: 'FR',
+                phoneNumber: '04 13 41 49 01',
+              },
+            },
+          },
+        ],
+      }),
+    });
+    if (callCreate.ok) {
+      const cj = await callCreate.json();
+      const assetRes = cj.results?.[0]?.resourceName;
+      if (assetRes) {
+        const linkCall = await fetch(`${baseUrl}/campaignAssets:mutate`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            operations: [{ create: { campaign: campaignRes, asset: assetRes, fieldType: 'CALL' } }],
+          }),
+        });
+        if (linkCall.ok) report.callAssetAttached = true;
+        else report.warnings.push(`Lien Appel : ${(await linkCall.text()).slice(0, 300)}`);
+      }
+    } else {
+      report.warnings.push(`Création Appel : ${(await callCreate.text()).slice(0, 300)}`);
+    }
+  } else {
+    report.callAssetAttached = true;
+  }
+
+  // C2. 6 Accroches (Callouts)
+  const CALLOUTS = [
+    'Dès 156 € TTC Prix Fixe',
+    'Dégressif Dès 2 Unités',
+    'Nettoyage & Désinfection',
+    'Plus de 200 Avis Google',
+    'Agenda en Ligne Direct',
+    'Déplacement Inclus',
+  ];
+  const existingCallouts = new Set(
+    existingAssetsSearch.results
+      .filter((r) => r.campaignAsset?.fieldType === 'CALLOUT')
+      .map((r) => String(r.asset?.calloutAsset?.calloutText || '').trim().toLowerCase())
+  );
+
+  for (const coText of CALLOUTS) {
+    if (existingCallouts.has(coText.toLowerCase())) {
+      report.calloutsAttached++;
+      continue;
+    }
+    const coCreate = await fetch(`${baseUrl}/assets:mutate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        operations: [
+          {
+            create: {
+              name: `Accroche AirGEnergie — ${coText}`,
+              calloutAsset: { calloutText: coText },
+            },
+          },
+        ],
+      }),
+    });
+    if (coCreate.ok) {
+      const cj = await coCreate.json();
+      const assetRes = cj.results?.[0]?.resourceName;
+      if (assetRes) {
+        const linkCo = await fetch(`${baseUrl}/campaignAssets:mutate`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            operations: [{ create: { campaign: campaignRes, asset: assetRes, fieldType: 'CALLOUT' } }],
+          }),
+        });
+        if (linkCo.ok) report.calloutsAttached++;
+        else report.warnings.push(`Lien Accroche ${coText} : ${(await linkCo.text()).slice(0, 250)}`);
+      }
+    } else {
+      report.warnings.push(`Accroche ${coText} : ${(await coCreate.text()).slice(0, 250)}`);
+    }
+  }
+
+  // C3. Extrait de site (Structured Snippet — Types)
+  const hasSnippet = existingAssetsSearch.results.some((r) => r.campaignAsset?.fieldType === 'STRUCTURED_SNIPPET');
+  if (!hasSnippet) {
+    const snCreate = await fetch(`${baseUrl}/assets:mutate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        operations: [
+          {
+            create: {
+              name: 'Extrait AirGEnergie — Types Climatisation',
+              structuredSnippetAsset: {
+                header: 'Types',
+                values: ['Split mural', 'Multi-split', 'Clim gainable', 'Console basse', 'Cassette'],
+              },
+            },
+          },
+        ],
+      }),
+    });
+    if (snCreate.ok) {
+      const sj = await snCreate.json();
+      const assetRes = sj.results?.[0]?.resourceName;
+      if (assetRes) {
+        const linkSn = await fetch(`${baseUrl}/campaignAssets:mutate`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            operations: [{ create: { campaign: campaignRes, asset: assetRes, fieldType: 'STRUCTURED_SNIPPET' } }],
+          }),
+        });
+        if (linkSn.ok) report.structuredSnippetAttached = true;
+        else report.warnings.push(`Lien Extrait : ${(await linkSn.text()).slice(0, 250)}`);
+      }
+    } else {
+      report.warnings.push(`Extrait Types : ${(await snCreate.text()).slice(0, 250)}`);
+    }
+  } else {
+    report.structuredSnippetAttached = true;
+  }
+
+  // C4. Ajout en place du 15e titre RSA "Tarif Entretien Clim 156 €" sur l'annonce active (conserve tout l'historique !)
+  const activeAd = rsaSearch.results[0]?.adGroupAd?.ad;
+  const adResName = activeAd?.resourceName || (activeAd?.id ? `customers/${auth.customerId}/ads/${activeAd.id}` : null);
+  const curHeadlines: Array<{ text: string; pinnedField?: string }> = activeAd?.responsiveSearchAd?.headlines || [];
+  const curDescs: Array<{ text: string; pinnedField?: string }> = activeAd?.responsiveSearchAd?.descriptions || [];
+  const NEW_H15 = 'Tarif Entretien Clim 156 €';
+
+  if (adResName && curHeadlines.length > 0 && curHeadlines.length < 15) {
+    const alreadyHasH15 = curHeadlines.some((h) => h.text.trim().toLowerCase() === NEW_H15.toLowerCase());
+    if (!alreadyHasH15) {
+      const cleanedHeadlines = [
+        ...curHeadlines.map((h) => ({
+          text: h.text,
+          ...(h.pinnedField ? { pinnedField: h.pinnedField } : {}),
+        })),
+        { text: NEW_H15 },
+      ];
+      const cleanedDescs = curDescs.map((d) => ({
+        text: d.text,
+        ...(d.pinnedField ? { pinnedField: d.pinnedField } : {}),
+      }));
+
+      const adMutRes = await fetch(`${baseUrl}/ads:mutate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          operations: [
+            {
+              update: {
+                resourceName: adResName,
+                responsiveSearchAd: {
+                  headlines: cleanedHeadlines,
+                  descriptions: cleanedDescs,
+                },
+              },
+              updateMask: 'responsive_search_ad.headlines,responsive_search_ad.descriptions',
+            },
+          ],
+        }),
+      });
+      if (adMutRes.ok) {
+        report.rsaHeadline15Added = true;
+      } else {
+        report.warnings.push(`15e Titre RSA : ${(await adMutRes.text()).slice(0, 300)}`);
+      }
+    } else {
+      report.rsaHeadline15Added = true;
+    }
+  } else if (curHeadlines.some((h) => h.text.trim().toLowerCase() === NEW_H15.toLowerCase())) {
+    report.rsaHeadline15Added = true;
+  }
+
+  await db.from('am_audit_logs').insert({
+    actor_email: 'gmaroann@gmail.com',
+    action_type: 'OPTIMIZE_ENTRETIEN_KEYWORDS_NEGATIVES_ASSETS',
+    target_entity: 'google_ads_campaign',
+    target_id: campaignId,
+    details: report,
+  });
+
+  await runLiveGoogleAdsDeepAudit(db, auth);
+
+  return { ok: true, report };
 }

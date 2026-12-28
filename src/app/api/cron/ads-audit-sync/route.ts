@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { runLiveGoogleAdsDeepAudit } from '@/lib/google-ads-deep-audit';
+import { applyValidatedEntretienOptimizations, runLiveGoogleAdsDeepAudit } from '@/lib/google-ads-deep-audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +38,22 @@ export async function POST(request: NextRequest) {
 
   if (!authorized) {
     return NextResponse.json({ error: 'Non autorisé' }, { status: 401 });
+  }
+
+  let mode = 'audit';
+  try {
+    const body = await request.json();
+    if (body?.mode === 'apply_entretien_v1') mode = 'apply_entretien_v1';
+  } catch {
+    // default read-only audit
+  }
+
+  if (mode === 'apply_entretien_v1') {
+    const optRes = await applyValidatedEntretienOptimizations(db);
+    if (!optRes.ok) {
+      return NextResponse.json({ ok: false }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, applied: true });
   }
 
   const res = await runLiveGoogleAdsDeepAudit(db);
