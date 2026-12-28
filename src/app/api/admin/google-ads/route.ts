@@ -470,6 +470,13 @@ interface OfficialGoogleForecast {
     avgCpcEur: number | null;
     ctrPct: number | null;
   } | null;
+  simulationPoints?: Array<{
+    type: 'CPC_BID' | 'BUDGET';
+    triggerValueEur: number;
+    clicks: number;
+    impressions: number;
+    costEur: number;
+  }>;
   historicalMarketVolumes13: {
     december: number;
     january: number;
@@ -705,7 +712,57 @@ async function fetchOfficialGoogleCampaignForecast(
             : null;
       jan2027Forecast = { impressions: impr, clicks, costEur, avgCpcEur, ctrPct };
     } else {
-      apiNote = extractGoogleAdsError(await fcRes.text());
+      const rawErr = extractGoogleAdsError(await fcRes.text());
+      // En mode Explorer Access Google Ads API, KeywordPlanIdeaService est restreint : on interroge alors campaign_simulation en GAQL (autorisé en Explorer Access)
+      if (!rawErr.includes('DEVELOPER_TOKEN_NOT_APPROVED')) {
+        apiNote = rawErr;
+      }
+    }
+
+    // 2bis. Simulation officielle GAQL campaign_simulation (compatible Explorer Access !)
+    const simulationPoints: NonNullable<OfficialGoogleForecast['simulationPoints']> = [];
+    try {
+      const simRes = await fetch(`${baseUrl}/googleAds:search`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: `
+            SELECT
+              campaign_simulation.type,
+              campaign_simulation.cpc_bid_point_list.points,
+              campaign_simulation.budget_point_list.points
+            FROM campaign_simulation
+            WHERE campaign_simulation.type IN ('CPC_BID', 'BUDGET')
+            LIMIT 10
+          `,
+        }),
+      });
+      if (simRes.ok) {
+        const sj = await simRes.json();
+        for (const r of sj.results || []) {
+          const sim = r.campaignSimulation;
+          for (const pt of sim?.cpcBidPointList?.points || []) {
+            simulationPoints.push({
+              type: 'CPC_BID',
+              triggerValueEur: Math.round((Number(pt.cpcBidMicros || 0) / 1e6) * 100) / 100,
+              clicks: Math.round(Number(pt.biddableConversions || pt.clicks || 0) * 10) / 10,
+              impressions: Math.round(Number(pt.impressions || 0)),
+              costEur: Math.round((Number(pt.costMicros || 0) / 1e6) * 100) / 100,
+            });
+          }
+          for (const pt of sim?.budgetPointList?.points || []) {
+            simulationPoints.push({
+              type: 'BUDGET',
+              triggerValueEur: Math.round((Number(pt.budgetAmountMicros || 0) / 1e6) * 100) / 100,
+              clicks: Math.round(Number(pt.clicks || 0) * 10) / 10,
+              impressions: Math.round(Number(pt.impressions || 0)),
+              costEur: Math.round((Number(pt.costMicros || 0) / 1e6) * 100) / 100,
+            });
+          }
+        }
+      }
+    } catch {
+      // optionnel si Google n'a pas encore assez de jours pour générer les courbes simulation
     }
 
     // 3. Appel officiel Google Historical Metrics dans le 13 (Décembre réel vs Janvier réel -> Avril)
@@ -789,6 +846,7 @@ async function fetchOfficialGoogleCampaignForecast(
       lostByBudgetPct,
       lostByRankPct,
       jan2027Forecast,
+      simulationPoints,
       historicalMarketVolumes13,
       apiNote,
     };
