@@ -6,7 +6,6 @@ import {
   Euro,
   CheckCircle2,
   Megaphone,
-  TrendingUp,
   RefreshCw,
   Phone,
   ChevronDown,
@@ -345,16 +344,6 @@ export default function AcquisitionDashboardPage() {
               badgeType="real"
               accentColor="#0091DA"
               icon={<Euro size={19} color="#0091DA" />}
-            />
-
-            <SimpleKpiCard
-              title="4. Net réel en caisse (après Pub & Stripe)"
-              value={fmtEur((k.netCollectedEur || k.revenueTTC - k.stripeFeesEur) - k.adSpendEur)}
-              sub={`Soit ${fmtEur(k.revenueHT - k.stripeFeesEur - k.adSpendEur)} HT net (Viré Stripe : ${fmtEur(k.netCollectedEur || k.revenueTTC - k.stripeFeesEur)} − Pub : ${fmtEur(k.adSpendEur)})`}
-              badge="100 % RÉEL"
-              badgeType="real"
-              accentColor="#059669"
-              icon={<TrendingUp size={19} color="#059669" />}
             />
           </div>
 
