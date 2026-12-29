@@ -2001,9 +2001,9 @@ function GoogleAdsContent() {
 
                   <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.75rem' }}>
                     {[
-                      { src: '/images/ads/install-gainable-1.jpg', label: 'Photo 1 : Gainable Salon' },
-                      { src: '/images/ads/install-split-daikin-2.jpg', label: 'Photo 2 : Split Daikin' },
-                      { src: '/images/ads/install-outdoor-daikin-3.jpg', label: 'Photo 3 : Groupes Daikin' },
+                      { src: '/images/chantiers/install-gainable-1.jpg', label: 'Photo 1 : Gainable Salon' },
+                      { src: '/images/chantiers/install-split-daikin-2.jpg', label: 'Photo 2 : Split Daikin' },
+                      { src: '/images/chantiers/install-outdoor-daikin-3.jpg', label: 'Photo 3 : Groupes Daikin' },
                     ].map((img) => (
                       <div
                         key={img.src}
