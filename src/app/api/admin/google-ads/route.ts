@@ -1528,6 +1528,13 @@ export async function GET() {
   let lastSyncError: string | null = null;
   let liveSearchTerms: LiveSearchTermRow[] = [];
   let googleForecast: OfficialGoogleForecast | null = null;
+  let liveCampaigns: Array<{
+    id: string;
+    resourceName: string;
+    name: string;
+    status: string;
+    dailyBudgetEur: number;
+  }> = [];
 
   if (oauthCheck?.status === 'connected') {
     const lastSyncTs = oauthCheck.last_synced_at ? new Date(oauthCheck.last_synced_at).getTime() : 0;
@@ -1556,15 +1563,70 @@ export async function GET() {
             lastSyncError = syncRes.error;
           }
         }
-        const [stRes, fcRes] = await Promise.all([
+        const [stRes, fcRes, liveCampsRes] = await Promise.all([
           fetchLiveSearchTerms(diag.auth),
           fetchOfficialGoogleCampaignForecast(ctx.db, diag.auth, false),
+          fetch(`https://googleads.googleapis.com/v26/customers/${diag.auth.customerId}/googleAds:search`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${diag.auth.accessToken}`,
+              'Content-Type': 'application/json',
+              'x-goog-user-project': diag.auth.projectId,
+            },
+            body: JSON.stringify({
+              query: `
+                SELECT
+                  campaign.id,
+                  campaign.resource_name,
+                  campaign.name,
+                  campaign.status,
+                  campaign_budget.amount_micros
+                FROM campaign
+                WHERE campaign.status != 'REMOVED'
+                  AND campaign.advertising_channel_type = 'SEARCH'
+                ORDER BY campaign.id ASC
+              `,
+            }),
+          }).catch(() => null),
         ]);
         liveSearchTerms = stRes;
         googleForecast = fcRes;
+        if (liveCampsRes && liveCampsRes.ok) {
+          const lcJson = await liveCampsRes.json();
+          liveCampaigns = (lcJson.results || []).map(
+            (r: {
+              campaign?: { id?: string; resourceName?: string; name?: string; status?: string };
+              campaignBudget?: { amountMicros?: string | number };
+            }) => ({
+              id: String(r.campaign?.id || ''),
+              resourceName: String(r.campaign?.resourceName || ''),
+              name: String(r.campaign?.name || ''),
+              status: String(r.campaign?.status || 'PAUSED'),
+              dailyBudgetEur: Math.round((Number(r.campaignBudget?.amountMicros || 0) / 1e6) * 100) / 100,
+            })
+          );
+        }
       }
     } catch (e) {
       lastSyncError = e instanceof Error ? e.message : 'Erreur temporaire de connexion Google Ads';
+    }
+  }
+
+  if (liveCampaigns.length === 0) {
+    const { data: cachedAudit } = await ctx.db
+      .from('am_crm_cache')
+      .select('payload')
+      .eq('cache_key', 'google_ads_live_deep_audit')
+      .maybeSingle();
+    const cachedCamps = (cachedAudit?.payload as { campaigns?: Array<Record<string, unknown>> } | null)?.campaigns;
+    if (Array.isArray(cachedCamps)) {
+      liveCampaigns = cachedCamps.map((c) => ({
+        id: String(c.id || ''),
+        resourceName: `customers/1920613897/campaigns/${String(c.id || '')}`,
+        name: String(c.name || ''),
+        status: String(c.status || 'PAUSED'),
+        dailyBudgetEur: Number(c.dailyBudgetEur || 0),
+      }));
     }
   }
 
@@ -1612,6 +1674,7 @@ export async function GET() {
     totalSpentEur,
     unprofitableAlerts,
     proposals: proposalsRes.data || [],
+    liveCampaigns,
     searchTerms: liveSearchTerms,
     googleForecast,
     adsSiteStats,
@@ -2991,6 +3054,81 @@ export async function POST(request: NextRequest) {
         demotedCount: demotedNames.length,
         demotedNames,
         warnings,
+      }),
+      ctx
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // ACTION 12: Activer (ENABLED) ou mettre en Pause (PAUSED) une campagne existante
+  // sur confirmation manuelle explicite de l'administrateur dans /admin/google-ads
+  // ---------------------------------------------------------------------------
+  if (body.action === 'set_campaign_live_status') {
+    const nextStatus = body.nextStatus === 'ENABLED' ? 'ENABLED' : body.nextStatus === 'PAUSED' ? 'PAUSED' : null;
+    const numericId = extractCampaignNumericId(body.campaignId, '');
+    if (!nextStatus || !numericId) {
+      return NextResponse.json({ error: 'Identifiant de campagne ou statut cible invalide.' }, { status: 400 });
+    }
+    if (nextStatus === 'ENABLED' && settings?.ads_kill_switch) {
+      return NextResponse.json(
+        { error: 'Kill-Switch d’urgence actif : désactivez d’abord le Kill-Switch en haut de page avant d’activer une campagne.' },
+        { status: 403 }
+      );
+    }
+
+    const diag = await getGoogleAdsAccessDiagnostics(ctx.db);
+    if (!diag.auth) {
+      return NextResponse.json(
+        { error: 'Session OAuth Google Ads expirée ou non connectée. Reconnectez Google Ads en 1 clic en haut de page.' },
+        { status: 400 }
+      );
+    }
+
+    const adsAuth = diag.auth;
+    const resourceName = `customers/${adsAuth.customerId}/campaigns/${numericId}`;
+    const mutRes = await fetch(
+      `https://googleads.googleapis.com/v26/customers/${adsAuth.customerId}/campaigns:mutate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${adsAuth.accessToken}`,
+          'Content-Type': 'application/json',
+          'x-goog-user-project': adsAuth.projectId,
+        },
+        body: JSON.stringify({
+          operations: [
+            {
+              update: {
+                resourceName,
+                status: nextStatus,
+              },
+              updateMask: 'status',
+            },
+          ],
+        }),
+      }
+    );
+
+    if (!mutRes.ok) {
+      return NextResponse.json(
+        { error: `Google Ads a refusé le changement de statut : ${extractGoogleAdsError(await mutRes.text())}` },
+        { status: 400 }
+      );
+    }
+
+    await syncGoogleAdsMetricsNow(ctx.db, adsAuth).catch(() => null);
+
+    await logAdminAudit(ctx.db, ctx.user.email || 'admin', 'SET_GOOGLE_ADS_CAMPAIGN_LIVE_STATUS', 'google_ads_campaign', resourceName, {
+      campaignId: numericId,
+      nextStatus,
+    });
+
+    return applyRefreshedAdminCookies(
+      NextResponse.json({
+        ok: true,
+        campaignId: numericId,
+        resourceName,
+        status: nextStatus,
       }),
       ctx
     );

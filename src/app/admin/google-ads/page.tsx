@@ -34,13 +34,21 @@ interface ProposalRow {
   daily_budget_eur: number;
   monthly_budget_cap_eur: number;
   max_cpc_eur: number;
-  ad_groups_json: Array<{ name: string; defaultMaxCpcEur: number }>;
+  ad_groups_json: Array<{ name: string; defaultMaxCpcEur: number; status?: string }>;
   rsa_ads_json: Array<{ headlines: string[]; descriptions: string[]; finalUrl: string }>;
-  keywords_json: Array<{ matchType: string; rawText?: string; text: string }>;
+  keywords_json: Array<{ adGroup?: string; matchType: string; rawText?: string; text: string }>;
   negative_keywords: string[];
   api_status: string;
   google_ads_campaign_id: string | null;
   created_at: string;
+}
+
+interface LiveCampaignStatusRow {
+  id: string;
+  resourceName: string;
+  name: string;
+  status: string;
+  dailyBudgetEur: number;
 }
 
 interface OAuthState {
@@ -217,6 +225,10 @@ function GoogleAdsContent() {
   const searchParams = useSearchParams();
   const [services, setServices] = useState<EligibleService[]>([]);
   const [proposals, setProposals] = useState<ProposalRow[]>([]);
+  const [liveCampaigns, setLiveCampaigns] = useState<LiveCampaignStatusRow[]>([]);
+  const [confirmToggleCampId, setConfirmToggleCampId] = useState<string | null>(null);
+  const [togglingCampId, setTogglingCampId] = useState<string | null>(null);
+  const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const [metrics, setMetrics] = useState<AdsMetricRow[]>([]);
   const [searchTerms, setSearchTerms] = useState<SearchTermRow[]>([]);
   const [googleForecast, setGoogleForecast] = useState<OfficialGoogleForecast | null>(null);
@@ -273,6 +285,7 @@ function GoogleAdsContent() {
       const json = await res.json();
       setServices(json.eligibleServices || []);
       setProposals(json.proposals || []);
+      setLiveCampaigns(json.liveCampaigns || []);
       setMetrics(json.metrics || []);
       setSearchTerms(json.searchTerms || []);
       setGoogleForecast(json.googleForecast || null);
@@ -457,6 +470,33 @@ function GoogleAdsContent() {
       body: JSON.stringify({ action: 'toggle_kill_switch', killSwitch: !killSwitch }),
     });
     load();
+  };
+
+  const handleSetCampaignLiveStatus = async (campaignIdOrResource: string, nextStatus: 'ENABLED' | 'PAUSED') => {
+    setTogglingCampId(campaignIdOrResource);
+    setMsg(null);
+    const res = await fetch('/api/admin/google-ads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'set_campaign_live_status',
+        campaignId: campaignIdOrResource,
+        nextStatus,
+      }),
+    });
+    const json = await res.json();
+    setTogglingCampId(null);
+    setConfirmToggleCampId(null);
+    if (!res.ok) {
+      setMsg(`❌ ${json.error || 'Impossible de modifier le statut Google Ads'}`);
+      return;
+    }
+    setMsg(
+      nextStatus === 'ENABLED'
+        ? `🟢 Campagne ${json.campaignId} ACTIVÉE en direct sur Google Ads ! La diffusion démarre immédiatement.`
+        : `⏸️ Campagne ${json.campaignId} remise EN PAUSE sur Google Ads (0,00 € facturé tant qu'elle reste en pause).`
+    );
+    await load();
   };
 
   // Export CSV standard compatible Google Ads Editor (Import 1 clic en Pause)
@@ -964,6 +1004,86 @@ function GoogleAdsContent() {
             </div>
           </div>
         </div>
+
+        {/* VUE EN DIRECT DES CAMPAGNES PRÉSENTES SUR LE COMPTE GOOGLE ADS (MÊME CELLES EN PAUSE À 0 IMPRESSION) */}
+        {liveCampaigns.length > 0 && (
+          <div
+            style={{
+              background: '#F8FAFC',
+              border: '1px solid #CBD5E1',
+              borderRadius: '0.85rem',
+              padding: '0.9rem 1rem',
+              marginBottom: '1.1rem',
+            }}
+          >
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0F172A', marginBottom: '0.6rem' }}>
+              🎛️ Vos {liveCampaigns.length} campagnes présentes en direct dans votre compte Google Ads ({oauth.account_identifier || '1920613897'}) :
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              {liveCampaigns.map((lc) => {
+                const isEnabled = lc.status === 'ENABLED';
+                return (
+                  <div
+                    key={lc.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.65rem',
+                      background: '#FFFFFF',
+                      border: isEnabled ? '1.5px solid #A7F3D0' : '1.5px solid #FDE68A',
+                      borderRadius: '0.7rem',
+                      padding: '0.65rem 0.9rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '0.86rem', color: '#0F172A' }}>
+                        {lc.name}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '0.1rem' }}>
+                        ID Google Ads : <code>{lc.id}</code> • Budget configuré : <strong>{lc.dailyBudgetEur.toFixed(2)} €/jour</strong>
+                        {!isEnabled && ' (0,00 € dépensé tant qu’en PAUSE)'}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          padding: '0.24rem 0.7rem',
+                          borderRadius: '999px',
+                          fontSize: '0.74rem',
+                          fontWeight: 800,
+                          background: isEnabled ? '#ECFDF5' : '#FFFBEB',
+                          color: isEnabled ? '#047857' : '#92400E',
+                          border: isEnabled ? '1px solid #A7F3D0' : '1px solid #FDE68A',
+                        }}
+                      >
+                        {isEnabled ? '🟢 EN LIGNE (ACTIVE)' : '⏸️ EN PAUSE (OFF — 0 €)'}
+                      </span>
+
+                      <a
+                        href={`#campagne-card-${lc.id}`}
+                        style={{
+                          padding: '0.32rem 0.7rem',
+                          borderRadius: '0.45rem',
+                          background: '#EFF6FF',
+                          border: '1px solid #BFDBFE',
+                          color: '#1E40AF',
+                          fontSize: '0.75rem',
+                          fontWeight: 800,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        Voir annonces &amp; valider ↓
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {(() => {
           // Réconciliation par date (Europe/Paris) des vraies réservations Stripe payées avec gclid
@@ -1572,56 +1692,398 @@ function GoogleAdsContent() {
 
       {/* FILE D'ATTENTE DE VALIDATION DES CAMPAGNES */}
       <h3 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0F172A', marginBottom: '0.85rem' }}>
-        Campagnes Générées &amp; Statut Réel ({proposals.length})
+        Campagnes Générées, Détail Complet des Annonces &amp; Validation ({proposals.length})
       </h3>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
         {proposals.map((p) => {
-          const rsa = p.rsa_ads_json?.[0];
-          const st = STATUS_BADGES_FR[p.api_status] || STATUS_BADGES_FR.PENDING_MANUAL_VALIDATION;
+          const numericCampId = p.google_ads_campaign_id
+            ? p.google_ads_campaign_id.split('/').pop() || ''
+            : '';
+          const liveCamp = liveCampaigns.find((lc) => lc.id === numericCampId);
+          const isLiveEnabled = liveCamp?.status === 'ENABLED';
+          const isDevisCampaign = p.service_id === 'devis';
+          const isExpanded = expandedDetails[p.id] ?? isDevisCampaign;
+          const st =
+            p.api_status === 'PUSHED_TO_ADS_PAUSED' && isLiveEnabled
+              ? {
+                  label: '🟢 EN LIGNE SUR GOOGLE ADS (Campagne active)',
+                  bg: '#ECFDF5',
+                  color: '#047857',
+                  border: '#6EE7B7',
+                }
+              : STATUS_BADGES_FR[p.api_status] || STATUS_BADGES_FR.PENDING_MANUAL_VALIDATION;
+
+          const adGroups =
+            Array.isArray(p.ad_groups_json) && p.ad_groups_json.length > 0
+              ? p.ad_groups_json
+              : [{ name: 'Groupe d’annonces Search 13', defaultMaxCpcEur: p.max_cpc_eur }];
+          const rsaList = Array.isArray(p.rsa_ads_json) ? p.rsa_ads_json : [];
+          const ag1Kws = (p.keywords_json || []).filter((k) => k.adGroup === 'AG1');
+          const ag2Kws = (p.keywords_json || []).filter((k) => k.adGroup === 'AG2');
+
           return (
-            <div key={p.id} style={{ background: '#FFF', border: '1px solid #E2E8F0', borderRadius: '1rem', padding: '1.35rem' }}>
+            <div
+              key={p.id}
+              id={numericCampId ? `campagne-card-${numericCampId}` : undefined}
+              style={{
+                background: '#FFF',
+                border: isDevisCampaign ? '2px solid #0091DA' : '1px solid #E2E8F0',
+                borderRadius: '1rem',
+                padding: '1.35rem',
+                boxShadow: isDevisCampaign ? '0 8px 24px rgba(0, 145, 218, 0.08)' : undefined,
+              }}
+            >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0F172A' }}>{p.campaign_name}</div>
-                  <div style={{ fontSize: '0.82rem', color: '#006BA6', fontWeight: 600 }}>
-                    Destination : {p.target_url} • Budget : {p.daily_budget_eur} €/j (CPC max {p.max_cpc_eur} €) • Rayon {p.geo_radius_km} km
+                  <div style={{ fontWeight: 800, fontSize: '1.08rem', color: '#0F172A' }}>{p.campaign_name}</div>
+                  <div style={{ fontSize: '0.82rem', color: '#006BA6', fontWeight: 700, marginTop: '0.2rem' }}>
+                    Destination :{' '}
+                    <a href={p.target_url} target="_blank" rel="noopener noreferrer" style={{ color: '#0091DA', textDecoration: 'underline' }}>
+                      {p.target_url}
+                    </a>{' '}
+                    • Budget : <strong>{Number(p.daily_budget_eur).toFixed(2)} €/j</strong> • CPC Manuel maîtrisé :{' '}
+                    <strong>
+                      {adGroups.length > 1
+                        ? adGroups.map((ag) => `${Number(ag.defaultMaxCpcEur).toFixed(2)} €`).join(' / ')
+                        : `${Number(p.max_cpc_eur).toFixed(2)} €`}
+                    </strong>{' '}
+                    • Ciblage chirurgical : <strong>{p.geo_cities?.length || 22} communes (Miramas → Cabriès) + 6 villes exclues</strong>
                   </div>
+                  {numericCampId && (
+                    <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.2rem' }}>
+                      ID officiel Google Ads : <code>{numericCampId}</code> • Recherche Google uniquement (Display &amp; Partenaires désactivés) • Présence physique stricte (<code>PRESENCE</code>)
+                    </div>
+                  )}
                 </div>
                 <span
                   style={{
-                    padding: '0.28rem 0.75rem',
+                    padding: '0.32rem 0.8rem',
                     borderRadius: '999px',
-                    fontSize: '0.75rem',
+                    fontSize: '0.76rem',
                     fontWeight: 800,
                     background: st.bg,
                     color: st.color,
-                    border: `1px solid ${st.border}`,
+                    border: `1.5px solid ${st.border}`,
                   }}
                 >
                   {st.label}
                 </span>
               </div>
 
-              {rsa && (
-                <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '0.75rem', padding: '0.9rem', marginBottom: '0.9rem', fontSize: '0.82rem' }}>
-                  <div style={{ fontWeight: 700, color: '#1E40AF', marginBottom: '0.3rem' }}>
-                    Aperçu Annonce RSA : {rsa.headlines.slice(0, 3).join(' | ')}
+              {/* BARRE D'ACTION DE VALIDATION / MISE EN LIGNE OU PAUSE EN 2 CLICS SÉCURISÉS */}
+              {p.api_status === 'PUSHED_TO_ADS_PAUSED' && numericCampId && (
+                <div
+                  style={{
+                    background: isLiveEnabled ? '#ECFDF5' : '#FFFBEB',
+                    border: isLiveEnabled ? '1.5px solid #6EE7B7' : '1.5px solid #FCD34D',
+                    borderRadius: '0.8rem',
+                    padding: '0.9rem 1rem',
+                    marginBottom: '1rem',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem',
+                  }}
+                >
+                  <div style={{ flex: '1 1 320px' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.88rem', color: isLiveEnabled ? '#065F46' : '#92400E' }}>
+                      {isLiveEnabled
+                        ? '🟢 Cette campagne est actuellement ACTIVE et diffuse vos annonces sur Google.'
+                        : '⏸️ Cette campagne est déjà créée dans votre Google Ads et verrouillée EN PAUSE (0,00 € dépensé).'}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: isLiveEnabled ? '#047857' : '#78350F', marginTop: '0.15rem' }}>
+                      {isLiveEnabled
+                        ? 'Vous pouvez la remettre en pause à tout moment en 1 clic ci-contre.'
+                        : 'Vérifiez tranquillement les 2 groupes d’annonces, les photos et les mots-clés ci-dessous. Dès que tout vous convient, cliquez sur « Valider & Mettre en ligne ».'}
+                    </div>
                   </div>
-                  <div style={{ color: '#047857', fontSize: '0.75rem', marginBottom: '0.3rem' }}>{rsa.finalUrl}</div>
-                  <div style={{ color: '#334155' }}>{rsa.descriptions.slice(0, 2).join(' ')}</div>
+
+                  {confirmToggleCampId === numericCampId ? (
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        disabled={togglingCampId === numericCampId}
+                        onClick={() =>
+                          handleSetCampaignLiveStatus(numericCampId, isLiveEnabled ? 'PAUSED' : 'ENABLED')
+                        }
+                        style={{
+                          padding: '0.58rem 1rem',
+                          borderRadius: '0.55rem',
+                          border: 'none',
+                          background: isLiveEnabled ? '#D97706' : '#059669',
+                          color: '#FFF',
+                          fontWeight: 800,
+                          fontSize: '0.82rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {togglingCampId === numericCampId
+                          ? 'Envoi à Google Ads...'
+                          : isLiveEnabled
+                            ? '✓ Confirmer la mise en PAUSE (0 €)'
+                            : `✓ Confirmer l’activation (${Number(p.daily_budget_eur).toFixed(0)} €/j)`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmToggleCampId(null)}
+                        style={{
+                          padding: '0.58rem 0.85rem',
+                          borderRadius: '0.55rem',
+                          border: '1px solid #CBD5E1',
+                          background: '#FFF',
+                          color: '#334155',
+                          fontWeight: 700,
+                          fontSize: '0.8rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmToggleCampId(numericCampId)}
+                      style={{
+                        padding: '0.62rem 1.15rem',
+                        borderRadius: '0.6rem',
+                        border: 'none',
+                        background: isLiveEnabled ? '#D97706' : '#059669',
+                        color: '#FFF',
+                        fontWeight: 800,
+                        fontSize: '0.84rem',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                      }}
+                    >
+                      {isLiveEnabled ? (
+                        <>
+                          <PauseCircle size={16} /> Mettre la campagne en PAUSE
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 size={16} /> Valider &amp; Mettre en ligne sur Google Ads →
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               )}
 
-              <div style={{ fontSize: '0.79rem', color: '#475569', marginBottom: '0.5rem' }}>
-                <strong>Mots-clés ({p.keywords_json.length}) :</strong>{' '}
-                {p.keywords_json.slice(0, 10).map((k) => k.text).join(' • ')}
+              {/* APERÇU COMPLET DE TOUS LES GROUPES D'ANNONCES (AG1 GAINABLE 1,80 € + AG2 CLIM RÉVERSIBLE 1,75 €) */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0.85rem', marginBottom: '0.95rem' }}>
+                {adGroups.map((ag, agIdx) => {
+                  const rsa = rsaList[agIdx] || rsaList[0];
+                  const groupKws =
+                    agIdx === 0 && ag1Kws.length > 0
+                      ? ag1Kws
+                      : agIdx === 1 && ag2Kws.length > 0
+                        ? ag2Kws
+                        : p.keywords_json || [];
+                  return (
+                    <div
+                      key={`${ag.name}-${agIdx}`}
+                      style={{
+                        background: '#F8FAFC',
+                        border: '1px solid #CBD5E1',
+                        borderRadius: '0.8rem',
+                        padding: '0.95rem',
+                        fontSize: '0.81rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                        <div style={{ fontWeight: 800, color: '#0F172A', fontSize: '0.87rem' }}>
+                          {ag.name}
+                        </div>
+                        <span
+                          style={{
+                            padding: '0.18rem 0.55rem',
+                            borderRadius: '999px',
+                            background: '#EFF6FF',
+                            border: '1px solid #BFDBFE',
+                            color: '#1E40AF',
+                            fontWeight: 800,
+                            fontSize: '0.73rem',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          CPC max : {Number(ag.defaultMaxCpcEur || p.max_cpc_eur).toFixed(2)} €
+                        </span>
+                      </div>
+
+                      {rsa && (
+                        <>
+                          <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '0.6rem', padding: '0.7rem', marginBottom: '0.6rem' }}>
+                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', marginBottom: '0.2rem' }}>
+                              Sponsorisé • airgenergie.fr
+                            </div>
+                            <div style={{ fontWeight: 800, color: '#1A0DAB', fontSize: '0.88rem', marginBottom: '0.2rem' }}>
+                              {rsa.headlines.slice(0, 3).join(' | ')}
+                            </div>
+                            <div style={{ color: '#047857', fontSize: '0.73rem', marginBottom: '0.25rem', wordBreak: 'break-all' }}>
+                              {rsa.finalUrl}
+                            </div>
+                            <div style={{ color: '#334155', fontSize: '0.78rem', lineHeight: 1.4 }}>
+                              {rsa.descriptions.slice(0, 2).join(' ')}
+                            </div>
+                          </div>
+
+                          {isExpanded && (
+                            <div style={{ marginTop: '0.55rem' }}>
+                              <div style={{ fontWeight: 800, fontSize: '0.75rem', color: '#334155', marginBottom: '0.3rem' }}>
+                                Les {rsa.headlines.length} titres RSA enregistrés :
+                              </div>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.55rem' }}>
+                                {rsa.headlines.map((h, hi) => (
+                                  <span
+                                    key={`${h}-${hi}`}
+                                    style={{
+                                      background: '#FFF',
+                                      border: '1px solid #CBD5E1',
+                                      borderRadius: '0.4rem',
+                                      padding: '0.18rem 0.45rem',
+                                      fontSize: '0.72rem',
+                                      fontWeight: 600,
+                                      color: '#0F172A',
+                                    }}
+                                  >
+                                    {hi + 1}. {h}
+                                  </span>
+                                ))}
+                              </div>
+
+                              <div style={{ fontWeight: 800, fontSize: '0.75rem', color: '#334155', marginBottom: '0.25rem' }}>
+                                Les {rsa.descriptions.length} descriptions RSA (90 car. max) :
+                              </div>
+                              <ul style={{ margin: '0 0 0.55rem 1.1rem', padding: 0, fontSize: '0.74rem', color: '#334155', lineHeight: 1.45 }}>
+                                {rsa.descriptions.map((d, di) => (
+                                  <li key={`${d}-${di}`}>{d}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      <div style={{ fontSize: '0.74rem', color: '#475569' }}>
+                        <strong>Mots-clés du groupe ({groupKws.length}) :</strong>{' '}
+                        {groupKws.slice(0, isExpanded ? 24 : 8).map((k) => k.text).join(' • ')}
+                        {groupKws.length > (isExpanded ? 24 : 8) ? ` … (+${groupKws.length - (isExpanded ? 24 : 8)} autres sur vos 22 villes)` : ''}
+                      </div>
+                      {isDevisCampaign && agIdx === 1 && (
+                        <div style={{ fontSize: '0.72rem', color: '#B45309', fontWeight: 700, marginTop: '0.35rem' }}>
+                          🛡️ Anti-cannibalisation active : mots-clés négatifs internes <code>&quot;gainable&quot;</code> et <code>&quot;airzone&quot;</code> posés sur ce groupe.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-              <div style={{ fontSize: '0.77rem', color: '#DC2626', marginBottom: '1rem' }}>
-                <strong>Exclusions négatives ({p.negative_keywords.length}) :</strong>{' '}
-                {p.negative_keywords.slice(0, 16).join(', ')}...
+
+              {/* EXTENSIONS VISUELLES, PHOTOS 600x600, APPEL, ACCROCHES, LIENS ANNEXES & ZONES GÉOGRAPHIQUES */}
+              {isDevisCampaign && isExpanded && (
+                <div
+                  style={{
+                    background: '#F0F9FF',
+                    border: '1px solid #BAE6FD',
+                    borderRadius: '0.8rem',
+                    padding: '0.95rem',
+                    marginBottom: '0.95rem',
+                    fontSize: '0.79rem',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: '#0C4A6E', fontSize: '0.86rem', marginBottom: '0.6rem' }}>
+                    🖼️ Les 15 Extensions &amp; Photos Réelles attachées à votre Campagne Installation (`24678231806`) :
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.75rem' }}>
+                    {[
+                      { src: '/images/ads/install-gainable-1.jpg', label: 'Photo 1 : Gainable Salon' },
+                      { src: '/images/ads/install-split-daikin-2.jpg', label: 'Photo 2 : Split Daikin' },
+                      { src: '/images/ads/install-outdoor-daikin-3.jpg', label: 'Photo 3 : Groupes Daikin' },
+                    ].map((img) => (
+                      <div
+                        key={img.src}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          background: '#FFF',
+                          border: '1px solid #CBD5E1',
+                          borderRadius: '0.55rem',
+                          padding: '0.35rem 0.6rem',
+                        }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={img.src}
+                          alt={img.label}
+                          style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: '0.35rem' }}
+                        />
+                        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0F172A' }}>{img.label}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.55rem', color: '#1E3A8A', fontSize: '0.75rem' }}>
+                    <div>
+                      <strong>📞 Extension d’appel :</strong> 04 13 41 49 01
+                    </div>
+                    <div>
+                      <strong>🏷️ Extrait de site (Types) :</strong> Clim Gainable Airzone, Multi-Split Réversible, Mono-Split Mural, Console Basse, Cassette / DRV Pro
+                    </div>
+                    <div>
+                      <strong>✨ 6 Accroches :</strong> Étude &amp; Devis Gratuits • Expert Vérifié Gainable • Garantie Décennale • Plus de 200 Avis Google • Agenda RDV en Direct • Zéro Sous-Traitance
+                    </div>
+                    <div>
+                      <strong>🔗 4 Liens annexes :</strong> Choisir Mon Créneau RDV • Clim Gainable &amp; Airzone • Maison, Appart &amp; Société • Plus de 200 Avis 5/5
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ fontSize: '0.78rem', color: '#0F172A', marginBottom: '0.4rem' }}>
+                <strong>📍 22 Communes ciblées en présence stricte :</strong>{' '}
+                {(p.geo_cities && p.geo_cities.length > 0
+                  ? p.geo_cities
+                  : ADS_ENTRETIEN_CITIES_22.map((c) => c.label)
+                ).join(', ')}
+              </div>
+              <div style={{ fontSize: '0.77rem', color: '#B91C1C', marginBottom: '0.4rem' }}>
+                <strong>🚫 6 Villes exclues géographiquement :</strong> Marseille, Martigues, Fos-sur-Mer, Port-de-Bouc, Vitrolles, Berre-l&apos;Étang
+              </div>
+              <div style={{ fontSize: '0.77rem', color: '#DC2626', marginBottom: '0.95rem' }}>
+                <strong>🛡️ Mots-clés négatifs ({p.negative_keywords.length}) :</strong>{' '}
+                {p.negative_keywords.slice(0, isExpanded ? 85 : 18).join(', ')}
+                {!isExpanded && p.negative_keywords.length > 18 ? '…' : ''}
               </div>
 
               <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedDetails((prev) => ({
+                      ...prev,
+                      [p.id]: !isExpanded,
+                    }))
+                  }
+                  style={{
+                    padding: '0.52rem 0.95rem',
+                    borderRadius: '0.5rem',
+                    border: '1px solid #BAE6FD',
+                    background: '#F0F9FF',
+                    color: '#0369A1',
+                    fontWeight: 800,
+                    fontSize: '0.8rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isExpanded ? 'Masquer le détail complet ▲' : 'Voir tous les titres, photos & mots-clés ▼'}
+                </button>
+
                 {p.api_status !== 'PUSHED_TO_ADS_PAUSED' && p.api_status !== 'REJECTED' && (
                   <button
                     type="button"
@@ -1664,7 +2126,7 @@ function GoogleAdsContent() {
                     gap: '0.4rem',
                   }}
                 >
-                  <Download size={15} /> Télécharger CSV Google Ads Editor (Import 1 clic)
+                  <Download size={15} /> Télécharger CSV Google Ads Editor
                 </button>
 
                 {p.api_status !== 'PUSHED_TO_ADS_PAUSED' && (
