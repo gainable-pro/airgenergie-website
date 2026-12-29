@@ -7,14 +7,15 @@ export const GAINABLE_PRO_URL =
 
 interface GainableVerifiedBadgeProps {
   compact?: boolean;
+  nofollow?: boolean;
 }
 
-export default function GainableVerifiedBadge({ compact = false }: GainableVerifiedBadgeProps) {
+export default function GainableVerifiedBadge({ compact = false, nofollow = false }: GainableVerifiedBadgeProps) {
   return (
     <a
       href={GAINABLE_PRO_URL}
       target="_blank"
-      rel="noopener noreferrer"
+      rel={nofollow ? 'nofollow noopener noreferrer' : 'noopener noreferrer'}
       title="Voir le profil officiel Air G Énergie — Expert Vérifié sur Gainable.fr"
       style={{
         display: 'inline-flex',

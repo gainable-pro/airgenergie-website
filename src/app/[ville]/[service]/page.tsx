@@ -1,322 +1,531 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { MapPin, Phone, CheckCircle } from 'lucide-react';
+import { MapPin, Phone, CheckCircle, Calendar, BookOpen, Wrench } from 'lucide-react';
 import type { Metadata } from 'next';
-import { CITIES_SLUGS, SERVICES_SLUGS, unslugify, formatServiceName } from '@/lib/seo-data';
-import { getCityData } from '@/data/cities';
-import { getSeoVariations } from '@/lib/spintax';
+import { MAJOR_CITY_POLES_10, SERVICES_SLUGS } from '@/lib/seo-data';
+import { CITY_GAINABLE_SUBPAGES } from '@/data/cities-subpages-gainable';
+import { CITY_ENTRETIEN_SUBPAGES } from '@/data/cities-subpages-entretien';
+import type { SpecializedCitySubpage, CityFigure } from '@/data/cities-types';
 import { getSeoAlternates, getSeoDomain } from '@/lib/seo-url';
+import GainableVerifiedBadge from '@/components/ui/GainableVerifiedBadge';
 
 interface PageProps {
-    params: Promise<{ ville: string; service: string }>;
+  params: Promise<{ ville: string; service: string }>;
 }
 
 export const revalidate = 86400;
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-    const { ville, service } = await params;
-
-    if (!CITIES_SLUGS.includes(ville) || !SERVICES_SLUGS.includes(service)) {
-        return { title: "Air G Énergie" };
-    }
-
-    const cityData = getCityData(ville);
-    const cityName = cityData?.name || unslugify(ville);
-    const serviceName = formatServiceName(service);
-    const spine = getSeoVariations(ville, service);
-
-    const alternates = await getSeoAlternates(`/${ville}/${service}`);
-
-    const titleMap: Record<string, string> = {
-        'entretien': `Entretien Clim ${cityName} dès 156€ | Air G Énergie`,
-        'climatisation': `Installateur Clim ${cityName} | Air G Énergie`,
-        'pompe-a-chaleur': `Pompe à Chaleur ${cityName} | Air G Énergie`,
-        'gainable': `Clim Gainable ${cityName} Airzone | Air G Énergie`,
-        'drv-cta': `Clim Pro VRV/DRV ${cityName} | Air G Énergie`,
-    };
-    const customTitle = titleMap[service] || `${serviceName} ${cityName} | Air G Énergie`;
-
-    const isEntretien = service === 'entretien';
-    const customDesc = isEntretien
-        ? `Entretien climatisation, gainable et PAC à ${cityName} dès 156€ TTC. Désinfection biocide, contrôle fluide et attestation Cerfa (Décret 2020-912). RDV en ligne sous 48h.`
-        : `Installation et dépannage ${serviceName.toLowerCase()} à ${cityName} par Air G Énergie, Expert Certifié & Vérifié Gainable.fr. Daikin, Mitsubishi, Airzone. Étude thermique & devis gratuit sous 48h.`;
-
-    return {
-        title: customTitle,
-        description: customDesc,
-        alternates,
-        openGraph: {
-            title: customTitle,
-            description: customDesc,
-            url: alternates.canonical,
-            siteName: "Air G Énergie",
-            locale: "fr_FR",
-            type: "website",
-        }
-    };
+function getSubpageData(ville: string, service: string): SpecializedCitySubpage | undefined {
+  if (!MAJOR_CITY_POLES_10.includes(ville)) return undefined;
+  if (service === 'gainable') return CITY_GAINABLE_SUBPAGES[ville];
+  if (service === 'entretien') return CITY_ENTRETIEN_SUBPAGES[ville];
+  return undefined;
 }
 
-export default async function DynamicSeoMatrixPage({ params }: PageProps) {
-    const { ville, service } = await params;
+export async function generateStaticParams() {
+  return MAJOR_CITY_POLES_10.flatMap((ville) =>
+    SERVICES_SLUGS.map((service) => ({ ville, service }))
+  );
+}
 
-    // Validate slugs to avoid rendering for invalid combinations
-    if (!CITIES_SLUGS.includes(ville) || !SERVICES_SLUGS.includes(service)) {
-        return notFound();
-    }
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { ville, service } = await params;
+  const pageData = getSubpageData(ville, service);
 
-    const cityData = getCityData(ville);
-    const cityName = cityData?.name || unslugify(ville);
-    const serviceName = formatServiceName(service);
-    const spine = getSeoVariations(ville, service);
+  if (!pageData) {
+    return { title: 'Air G Énergie' };
+  }
 
-    const h1Map: Record<string, string> = {
-        'entretien': `Entretien Climatisation & Pompe à Chaleur à ${cityName}`,
-        'climatisation': `Installation Climatisation Réversible à ${cityName}`,
-        'pompe-a-chaleur': `Installation Pompe à Chaleur Air/Eau à ${cityName}`,
-        'gainable': `Installation Climatisation Gainable Airzone à ${cityName}`,
-        'drv-cta': `Climatisation Tertiaire VRV / DRV & CTA à ${cityName}`,
-    };
-    const exactH1 = h1Map[service] || spine.heroTitle;
+  const alternates = await getSeoAlternates(`/${ville}/${service}`);
 
-    const domain = await getSeoDomain();
+  return {
+    title: pageData.metaTitle,
+    description: pageData.metaDesc,
+    alternates,
+    openGraph: {
+      title: pageData.metaTitle,
+      description: pageData.metaDesc,
+      url: alternates.canonical,
+      siteName: 'Air G Énergie',
+      locale: 'fr_FR',
+      type: 'website',
+      images: [
+        {
+          url: pageData.heroFigure.src,
+          width: 1280,
+          height: 720,
+          alt: pageData.heroFigure.alt,
+        },
+      ],
+    },
+  };
+}
 
-    // Schema Service + BreadcrumbList + FAQPage (Siège réel Miramas via #organization, ville cible dans areaServed)
-    const localFaqItems = service === 'entretien'
-        ? [
-            {
-                q: `Quel est le prix d'un entretien de climatisation à ${cityName} ?`,
-                a: `Chez Air G Énergie, l'entretien préventif mono-split à ${cityName} est à 156 € TTC, le curatif vapeur 100 °C à 192 € TTC, le gainable à 220 € TTC et la pompe à chaleur Air/Eau à 270 € TTC, déplacement et attestation Cerfa (Décret 2020-912) inclus.`
-            },
-            {
-                q: `Sous quel délai intervenez-vous pour entretenir une climatisation à ${cityName} ?`,
-                a: `Basés à Miramas (Bouches-du-Rhône), nos techniciens frigoristes certifiés interviennent sous 48h à ${cityName}. Vous pouvez réserver votre créneau directement en ligne sur www.airgenergie.fr/reservation-en-ligne.`
-            },
-            {
-                q: `Remettez-vous une attestation d'entretien officielle à ${cityName} ?`,
-                a: `Oui. Chaque visite d'entretien à ${cityName} donne lieu à la remise immédiate de l'attestation officielle conforme au Décret n° 2020-912, exigée par les assurances et les constructeurs (Daikin, Mitsubishi Electric, Toshiba, Hitachi, Atlantic).`
-            },
-            ...(cityData?.faq?.slice(0, 2) || [])
-        ]
-        : [
-            {
-                q: `Qui choisir pour installer une climatisation ou PAC à ${cityName} ?`,
-                a: `Air G Énergie (SARL, SIREN 909 266 256, basée à Miramas) est un expert frigoriste certifié, reconnu Expert Vérifié Gainable.fr et titulaire de l'attestation de capacité fluides frigorigènes. Nous intervenons à ${cityName} pour l'étude thermique gratuite, la pose et la mise en service sans sous-traitance.`
-            },
-            ...(cityData?.faq?.slice(0, 4) || [])
-        ];
+function SubpageFigure({ figure, dark = false }: { figure: CityFigure; dark?: boolean }) {
+  return (
+    <figure
+      style={{
+        margin: 0,
+        borderRadius: '1rem',
+        overflow: 'hidden',
+        background: dark ? 'rgba(15, 23, 42, 0.7)' : '#F8FAFC',
+        border: dark ? '1px solid rgba(255,255,255,0.18)' : '1px solid #E2E8F0',
+        boxShadow: '0 10px 26px rgba(15, 23, 42, 0.08)',
+      }}
+    >
+      <Image
+        src={figure.src}
+        alt={figure.alt}
+        width={1280}
+        height={720}
+        sizes="(max-width: 960px) 100vw, 880px"
+        style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'cover' }}
+      />
+      <figcaption
+        style={{
+          padding: '0.75rem 1rem',
+          fontSize: '0.84rem',
+          lineHeight: 1.5,
+          color: dark ? 'rgba(255,255,255,0.88)' : '#475569',
+          borderTop: dark ? '1px solid rgba(255,255,255,0.12)' : '1px solid #E2E8F0',
+          fontStyle: 'italic',
+        }}
+      >
+        {figure.caption}
+      </figcaption>
+    </figure>
+  );
+}
 
-    const schemaCityService = {
-        "@context": "https://schema.org",
-        "@graph": [
-            {
-                "@type": "Service",
-                "name": `${exactH1} — Air G Énergie`,
-                "serviceType": serviceName,
-                "url": `${domain}/${ville}/${service}`,
-                "provider": { "@id": `${domain}/#organization` },
-                "areaServed": {
-                    "@type": "City",
-                    "name": cityName
-                }
-            },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    { "@type": "ListItem", "position": 1, "name": "Accueil", "item": domain },
-                    { "@type": "ListItem", "position": 2, "name": cityName, "item": `${domain}/${ville}` },
-                    { "@type": "ListItem", "position": 3, "name": serviceName, "item": `${domain}/${ville}/${service}` }
-                ]
-            },
-            ...(localFaqItems.length > 0 ? [{
-                "@type": "FAQPage",
-                "mainEntity": localFaqItems.map((item) => ({
-                    "@type": "Question",
-                    "name": item.q,
-                    "acceptedAnswer": {
-                        "@type": "Answer",
-                        "text": item.a
-                    }
-                }))
-            }] : [])
-        ]
-    };
+export default async function SpecializedCityServicePage({ params }: PageProps) {
+  const { ville, service } = await params;
+  const pageData = getSubpageData(ville, service);
 
-    return (
-        <div className="city-service-page">
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaCityService) }}
-            />
+  if (!pageData) {
+    return notFound();
+  }
 
-            {/* Breadcrumbs */}
-            <nav style={{ background: '#F8FAFC', padding: '1rem 0', borderBottom: '1px solid #E2E8F0' }}>
-                <div className="container">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', color: 'var(--text-gray)' }}>
-                        <Link href="/" style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>Accueil</Link>
-                        <span>›</span>
-                        <Link href={`/${ville}`} style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>{cityName}</Link>
-                        <span>›</span>
-                        <span style={{ color: 'var(--text-dark)', fontWeight: '500' }}>{serviceName}</span>
-                    </div>
-                </div>
-            </nav>
+  const domain = await getSeoDomain();
+  const isEntretien = pageData.serviceSlug === 'entretien';
+  const siblingService = isEntretien ? 'gainable' : 'entretien';
+  const siblingLabel = isEntretien
+    ? `Dossier Gainable Airzone à ${pageData.cityName}`
+    : `Protocole Entretien & Vapeur 100 °C à ${pageData.cityName}`;
 
-            {/* Hero Section */}
-            <section style={{
-                position: 'relative',
-                minHeight: '400px',
-                overflow: 'hidden',
-                background: 'linear-gradient(135deg, #0091DA 0%, #006BA6 100%)'
-            }}>
-                <div style={{
-                    position: 'absolute',
-                    top: 0, left: 0, right: 0, bottom: 0,
-                    opacity: 0.1,
-                    backgroundImage: 'url(/images/hero-technician-ac.png)',
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center'
-                }} />
-                <div className="container" style={{
-                    position: 'relative',
-                    padding: '4rem 0',
-                    zIndex: 1
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: '#FF6B00' }}>
-                        <MapPin size={20} />
-                        <span style={{ textTransform: 'uppercase', fontWeight: 'bold', fontSize: '0.9rem' }}>Zone d'intervention : {cityName}</span>
-                    </div>
-                    <h1 style={{ color: 'white', fontSize: 'clamp(1.8rem, 5vw, 2.5rem)', marginBottom: '1.5rem', maxWidth: '800px', lineHeight: '1.2' }}>
-                        {exactH1}
-                    </h1>
-                    <p style={{ maxWidth: '700px', fontSize: '1.125rem', color: 'rgba(255,255,255,0.95)', marginBottom: '2rem', lineHeight: '1.7' }}>
-                        {spine.heroSubtitle}
-                    </p>
-                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                        {service === 'entretien' ? (
-                            <Link href="/reservation-en-ligne" className="btn" style={{ background: '#FF6B00', color: 'white', border: 'none', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 4px 14px rgba(255, 107, 0, 0.4)' }}>
-                                📅 Réserver en ligne (dès 156€)
-                            </Link>
-                        ) : null}
-                        <a href="tel:0413414901" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: service === 'entretien' ? 'rgba(255,255,255,0.15)' : '#FF6B00', border: 'none' }}>
-                            <Phone size={20} />
-                            04 13 41 49 01
-                        </a>
-                        <Link href="/contact" className="btn" style={{ background: 'white', color: 'var(--primary-blue)', border: 'none' }}>
-                            Demander un Devis
-                        </Link>
-                    </div>
-                </div>
-            </section>
+  const allFigures: CityFigure[] = [
+    pageData.heroFigure,
+    ...pageData.sections.filter((s) => Boolean(s.figure)).map((s) => s.figure as CityFigure),
+  ];
 
-            {/* Spintax + GEO Citable Content Section */}
-            <section className="section-padding" style={{ background: 'white' }}>
-                <div className="container" style={{ maxWidth: '900px' }}>
-                    {/* Bloc Réponse Directe GEO (55 mots — citable tel quel par ChatGPT / AI Overviews) */}
-                    <div style={{ padding: '1.5rem 1.75rem', background: '#EFF6FF', borderRadius: '0.85rem', borderLeft: '5px solid #0091DA', marginBottom: '2rem' }}>
-                        <p style={{ margin: 0, fontSize: '1.02rem', lineHeight: '1.75', color: '#0F172A' }}>
-                            {service === 'entretien' ? (
-                                <>
-                                    <strong>En bref :</strong> Pour l&apos;entretien de votre climatisation ou pompe à chaleur à <strong>{cityName}</strong>, <strong>Air G Énergie</strong> (expert frigoriste certifié &amp; Expert Vérifié Gainable.fr à Miramas, SIREN 909 266 256) intervient sous <strong>48h</strong> dès <strong>156 € TTC</strong> (nettoyage biocide ou vapeur 100 °C, contrôle fluide frigorigène et remise immédiate de l&apos;<strong>attestation Cerfa Décret n° 2020-912</strong>).
-                                </>
-                            ) : (
-                                <>
-                                    <strong>En bref :</strong> Pour votre projet de <strong>{serviceName.toLowerCase()}</strong> à <strong>{cityName}</strong>, <strong>Air G Énergie</strong> (<strong>Expert Certifié &amp; Vérifié Gainable.fr</strong> à Miramas, garantie décennale) réalise votre étude thermique gratuite sous 48h et pose sans sous-traitance les gammes Daikin, Mitsubishi Electric, Hitachi et Airzone.
-                                </>
-                            )}
-                        </p>
-                    </div>
+  const schemaJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Service',
+        '@id': `${domain}/${ville}/${service}#service`,
+        name: pageData.h1,
+        description: pageData.metaDesc,
+        serviceType: isEntretien
+          ? 'Entretien réglementaire climatisation, gainable Airzone, PAC et VMC (Décret 2020-912)'
+          : 'Étude et installation climatisation gainable multizone Airzone / Koolnova',
+        url: `${domain}/${ville}/${service}`,
+        provider: { '@id': `${domain}/#organization` },
+        areaServed: {
+          '@type': 'City',
+          name: pageData.cityName,
+          postalCode: pageData.zip,
+        },
+        image: allFigures.map((fig) => ({
+          '@type': 'ImageObject',
+          contentUrl: `${domain}${fig.src}`,
+          description: fig.alt,
+          caption: fig.caption,
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${domain}/` },
+          { '@type': 'ListItem', position: 2, name: `${pageData.cityName} (${pageData.zip})`, item: `${domain}/${ville}` },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: isEntretien ? 'Maintenance & Désinfection' : 'Gainable Multizone',
+            item: `${domain}/${ville}/${service}`,
+          },
+        ],
+      },
+    ],
+  };
 
-                    <div style={{ padding: '2rem', background: '#F8FAFC', borderRadius: '1rem', borderLeft: '5px solid var(--primary-blue)' }}>
-                        <h2 style={{ fontSize: '1.8rem', marginBottom: '1rem', color: 'var(--text-dark)' }}>Expertise Locale sur {cityName}</h2>
-                        <p style={{ fontSize: '1.1rem', lineHeight: '1.8', color: 'var(--text-gray)', marginBottom: '1.5rem' }}>
-                            {cityData ? (service === 'entretien' ? `${cityData.intro} ${cityData.txt_maintenance}` : `${cityData.intro} ${cityData.txt_install}`) : spine.geoContext}
-                        </p>
-                        
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem' }}>
-                            {spine.benefits.map((benefit, idx) => (
-                                <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
-                                    <CheckCircle size={24} style={{ color: 'var(--primary-blue)', flexShrink: 0 }} />
-                                    <p style={{ color: 'var(--text-dark)', fontWeight: '500', margin: 0 }}>{benefit}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+  return (
+    <div className="city-service-page">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJsonLd) }}
+      />
 
-                    {/* Bloc Tarifs Entretien & Réservation Directe (Enrichit le contenu utile + maillage fort vers /reservation-en-ligne) */}
-                    <div style={{ marginTop: '2.5rem', padding: '2rem', background: '#F0F9FF', borderRadius: '1rem', border: '1px solid #BAE6FD' }}>
-                        <h2 style={{ fontSize: '1.5rem', color: '#0F172A', fontWeight: '800', marginBottom: '0.75rem' }}>
-                            Tarifs d&apos;entretien &amp; dépannage à {cityName} (TTC — Attestation Cerfa incluse)
-                        </h2>
-                        <p style={{ fontSize: '0.98rem', color: '#334155', lineHeight: '1.7', marginBottom: '1.25rem' }}>
-                            Conformément au <strong>décret n° 2020-912</strong>, l&apos;entretien des systèmes thermodynamiques de 4 à 70 kW est obligatoire au moins tous les 2 ans. Nos frigoristes certifiés basés à Miramas interviennent sous 48h à <strong>{cityName}</strong> à tarifs transparents :
-                        </p>
-                        <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1.5rem 0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.65rem', fontSize: '0.92rem', color: '#0F172A' }}>
-                            <li>• <Link href="/reservation-en-ligne/preventive" style={{ color: '#0077B6', fontWeight: '700' }}>Entretien Mono-Split préventif</Link> : <strong>156 € TTC</strong></li>
-                            <li>• <Link href="/reservation-en-ligne/curative" style={{ color: '#0077B6', fontWeight: '700' }}>Curatif vapeur 100°C</Link> : <strong>192 € TTC</strong></li>
-                            <li>• <Link href="/reservation-en-ligne/gainable" style={{ color: '#0077B6', fontWeight: '700' }}>Entretien Gainable &amp; Airzone</Link> : <strong>220 € TTC</strong></li>
-                            <li>• <Link href="/reservation-en-ligne/double-split" style={{ color: '#0077B6', fontWeight: '700' }}>Entretien Bi-Split</Link> : <strong>270 € TTC</strong></li>
-                            <li>• <Link href="/reservation-en-ligne/pac-air-eau" style={{ color: '#0077B6', fontWeight: '700' }}>Entretien PAC Air/Eau</Link> : <strong>270 € TTC</strong></li>
-                            <li>• <Link href="/reservation-en-ligne/entretien-vmc" style={{ color: '#0077B6', fontWeight: '700' }}>Entretien annuel VMC</Link> : <strong>230 € TTC</strong></li>
-                        </ul>
-                        <Link href="/reservation-en-ligne" className="btn btn-primary" style={{ background: '#48BB78', border: 'none', fontWeight: '700' }}>
-                            Réserver un créneau en ligne à {cityName} →
-                        </Link>
-                    </div>
-
-                    {/* FAQ Locale Visible (alignée avec FAQPage JSON-LD) */}
-                    {localFaqItems.length > 0 && (
-                        <div style={{ marginTop: '2.5rem' }}>
-                            <h2 style={{ fontSize: '1.6rem', color: '#0F172A', fontWeight: '800', marginBottom: '1.25rem' }}>
-                                Questions fréquentes — {serviceName} à {cityName}
-                            </h2>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                                {localFaqItems.map((item, idx) => (
-                                    <div key={idx} style={{ padding: '1.25rem 1.5rem', background: '#F8FAFC', borderRadius: '0.75rem', border: '1px solid #E2E8F0' }}>
-                                        <h3 style={{ fontSize: '1.08rem', color: '#0F172A', fontWeight: '700', marginBottom: '0.5rem' }}>{item.q}</h3>
-                                        <p style={{ fontSize: '0.96rem', color: '#475569', lineHeight: '1.7', margin: 0 }}>{item.a}</p>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Maillage Interne Local (Services & Guide Décret 2020-912) */}
-                    <div style={{ marginTop: '2.5rem', padding: '1.5rem', background: '#F8FAFC', borderRadius: '0.85rem', border: '1px solid #E2E8F0' }}>
-                        <h3 style={{ fontSize: '1.1rem', color: '#0F172A', fontWeight: '700', marginBottom: '0.85rem' }}>
-                            Nos autres prestations à {cityName} &amp; guides utiles
-                        </h3>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', fontSize: '0.9rem' }}>
-                            <Link href={`/${ville}`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Hub {cityName}</Link>
-                            {service !== 'entretien' && <Link href={`/${ville}/entretien`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Entretien Clim {cityName}</Link>}
-                            {service !== 'climatisation' && <Link href={`/${ville}/climatisation`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Installation Clim {cityName}</Link>}
-                            {service !== 'gainable' && <Link href={`/${ville}/gainable`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Gainable Airzone {cityName}</Link>}
-                            {service !== 'pompe-a-chaleur' && <Link href={`/${ville}/pompe-a-chaleur`} style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Pompe à Chaleur {cityName}</Link>}
-                            <Link href="/blog/decret-2020-912-entretien-climatisation-obligatoire-cerfa" style={{ padding: '0.45rem 0.85rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: '600' }}>Guide Décret 2020-912 &amp; Cerfa</Link>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Trust Callout */}
-            <section className="section-padding" style={{ background: 'var(--bg-light)', textAlign: 'center' }}>
-                <div className="container">
-                    <h2 style={{ fontSize: '2rem', marginBottom: '1rem', color: 'var(--text-dark)' }}>{spine.trustCallout}</h2>
-                    <p style={{ fontSize: '1.1rem', color: 'var(--text-gray)', marginBottom: '2rem' }}>
-                        Notre équipe de techniciens frigoristes certifiés est prête à intervenir.
-                    </p>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                        {service === 'entretien' ? (
-                            <Link href="/reservation-en-ligne" className="btn btn-primary" style={{ fontSize: '1.1rem', padding: '1rem 2rem', background: '#FF6B00', border: 'none', boxShadow: '0 4px 14px rgba(255, 107, 0, 0.4)' }}>
-                                📅 Réserver mon entretien à {cityName} (dès 156€)
-                            </Link>
-                        ) : null}
-                        <Link href="/contact" className="btn" style={{ fontSize: '1.1rem', padding: '1rem 2rem', background: service === 'entretien' ? '#FFFFFF' : 'var(--primary-blue)', color: service === 'entretien' ? 'var(--text-dark)' : 'white', border: service === 'entretien' ? '1px solid #CBD5E1' : 'none' }}>
-                            Demander un devis gratuit
-                        </Link>
-                    </div>
-                </div>
-            </section>
+      {/* Fil d'Ariane */}
+      <nav aria-label="Fil d'Ariane" style={{ background: '#F8FAFC', padding: '0.85rem 0', borderBottom: '1px solid #E2E8F0' }}>
+        <div className="container">
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.9rem', color: 'var(--text-gray)' }}>
+            <Link href="/" style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>Accueil</Link>
+            <span>›</span>
+            <Link href={`/${ville}`} style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>
+              {pageData.cityName} ({pageData.zip})
+            </Link>
+            <span>›</span>
+            <span style={{ color: 'var(--text-dark)', fontWeight: 600 }}>
+              {isEntretien ? 'Entretien & Nettoyage Vapeur' : 'Gainable Invisible & Zoning'}
+            </span>
+          </div>
         </div>
-    );
+      </nav>
+
+      {/* Hero Spécialisé 2 colonnes avec Figure & Légende */}
+      <section
+        style={{
+          background: isEntretien
+            ? 'linear-gradient(135deg, #0F172A 0%, #115E59 60%, #0D9488 100%)'
+            : 'linear-gradient(135deg, #0F172A 0%, #1E3A8A 58%, #0091DA 100%)',
+          color: 'white',
+          padding: '3.5rem 0 3.25rem',
+        }}
+      >
+        <div className="container" style={{ maxWidth: '1140px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2.35rem', alignItems: 'center' }}>
+            <div style={{ flex: '1 1 540px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.7rem', marginBottom: '1.1rem' }}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    background: 'rgba(255, 107, 0, 0.24)',
+                    border: '1px solid rgba(255, 107, 0, 0.55)',
+                    color: '#FFEDD5',
+                    padding: '0.35rem 0.85rem',
+                    borderRadius: '999px',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                  }}
+                >
+                  <MapPin size={14} />
+                  {pageData.cityName} ({pageData.zip}) • {pageData.travelTime}
+                </span>
+
+                <a
+                  href="https://share.google/sLKMxADrGA36sYOhR"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    background: 'rgba(255,255,255,0.14)',
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    color: 'white',
+                    padding: '0.35rem 0.85rem',
+                    borderRadius: '999px',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  <span style={{ color: '#FACC15' }}>★★★★★</span>
+                  <span>+215 avis Google (5/5)</span>
+                </a>
+              </div>
+
+              <h1 style={{ color: 'white', fontSize: 'clamp(1.85rem, 4.1vw, 2.75rem)', marginBottom: '1.15rem', lineHeight: 1.2 }}>
+                {pageData.h1}
+              </h1>
+              <p style={{ fontSize: '1.08rem', color: 'rgba(255,255,255,0.94)', marginBottom: '1.85rem', lineHeight: 1.75 }}>
+                {pageData.heroLead}
+              </p>
+
+              <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', marginBottom: '1.4rem' }}>
+                {isEntretien ? (
+                  <Link
+                    href="/reservation-en-ligne"
+                    className="btn"
+                    style={{
+                      background: '#48BB78',
+                      color: 'white',
+                      border: 'none',
+                      fontWeight: 700,
+                      padding: '0.92rem 1.65rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.45rem',
+                    }}
+                  >
+                    <Calendar size={17} />
+                    Réserver mon créneau en ligne (dès 156 € TTC)
+                  </Link>
+                ) : (
+                  <Link
+                    href="/devis-installation-climatisation"
+                    className="btn"
+                    style={{
+                      background: '#FF6B00',
+                      color: 'white',
+                      border: 'none',
+                      fontWeight: 700,
+                      padding: '0.92rem 1.65rem',
+                    }}
+                  >
+                    Étude Aéraulique &amp; Devis Gratuit sur Place
+                  </Link>
+                )}
+                <a
+                  href="tel:0413414901"
+                  className="btn"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    background: 'white',
+                    color: '#0F172A',
+                    border: 'none',
+                    fontWeight: 700,
+                    padding: '0.92rem 1.4rem',
+                  }}
+                >
+                  <Phone size={17} style={{ color: '#0091DA' }} />
+                  04 13 41 49 01
+                </a>
+              </div>
+
+              <GainableVerifiedBadge compact nofollow />
+            </div>
+
+            <div style={{ flex: '1 1 420px' }}>
+              <SubpageFigure figure={pageData.heroFigure} dark />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Corps du dossier spécialisé */}
+      <section className="section-padding" style={{ background: 'white' }}>
+        <div className="container" style={{ maxWidth: '1000px' }}>
+          <div
+            style={{
+              padding: '1.5rem 1.75rem',
+              background: '#EFF6FF',
+              borderRadius: '0.85rem',
+              borderLeft: '5px solid #0091DA',
+              marginBottom: '2.75rem',
+            }}
+          >
+            <p style={{ margin: 0, fontSize: '1.02rem', lineHeight: 1.75, color: '#0F172A' }}>
+              <strong>Synthèse technique ({pageData.cityName}) :</strong> {pageData.summaryCapsule}
+            </p>
+          </div>
+
+          {/* Tableau technique spécifique à la sous-page */}
+          <div
+            style={{
+              background: 'white',
+              borderRadius: '1.1rem',
+              border: '1px solid #CBD5E1',
+              padding: '1.65rem',
+              marginBottom: '2.85rem',
+              boxShadow: '0 6px 18px rgba(15,23,42,0.04)',
+            }}
+          >
+            <h2 style={{ fontSize: '1.5rem', color: '#0F172A', marginBottom: '0.5rem' }}>
+              {pageData.comparisonTable.title}
+            </h2>
+            {pageData.comparisonTable.subtitle && (
+              <p style={{ fontSize: '0.94rem', color: '#475569', marginBottom: '1.15rem' }}>
+                {pageData.comparisonTable.subtitle}
+              </p>
+            )}
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.92rem', minWidth: '620px' }}>
+                <thead>
+                  <tr style={{ background: '#0F172A', color: 'white' }}>
+                    {pageData.comparisonTable.headers.map((h, i) => (
+                      <th key={i} style={{ textAlign: 'left', padding: '0.82rem 0.95rem', fontWeight: 700 }}>
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageData.comparisonTable.rows.map((row, rIdx) => (
+                    <tr key={rIdx} style={{ background: rIdx % 2 === 0 ? '#FFFFFF' : '#F8FAFC' }}>
+                      {row.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          style={{
+                            padding: '0.82rem 0.95rem',
+                            borderBottom: '1px solid #E2E8F0',
+                            color: cIdx === 0 ? '#0F172A' : '#334155',
+                            fontWeight: cIdx === 0 ? 700 : 400,
+                            lineHeight: 1.55,
+                            verticalAlign: 'top',
+                          }}
+                        >
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Sections approfondies avec figures légendées */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2.75rem' }}>
+            {pageData.sections.map((sec, idx) => (
+              <div
+                key={idx}
+                style={{
+                  padding: '2rem',
+                  background: idx % 2 === 0 ? '#F8FAFC' : '#FFFFFF',
+                  borderRadius: '1rem',
+                  border: '1px solid #E2E8F0',
+                }}
+              >
+                {sec.eyebrow && (
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      fontSize: '0.76rem',
+                      fontWeight: 800,
+                      textTransform: 'uppercase',
+                      color: '#006BA6',
+                      background: '#E0F2FE',
+                      padding: '0.25rem 0.7rem',
+                      borderRadius: '999px',
+                      marginBottom: '0.7rem',
+                    }}
+                  >
+                    {sec.eyebrow}
+                  </span>
+                )}
+                <h2 style={{ fontSize: '1.6rem', color: '#0F172A', marginBottom: '1rem', lineHeight: 1.3 }}>
+                  {sec.h2}
+                </h2>
+                {sec.paragraphs.map((p, pIdx) => (
+                  <p
+                    key={pIdx}
+                    style={{
+                      fontSize: '1.03rem',
+                      lineHeight: 1.82,
+                      color: '#334155',
+                      marginBottom: '1rem',
+                    }}
+                  >
+                    {p}
+                  </p>
+                ))}
+                {sec.bullets && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', marginTop: '1rem' }}>
+                    {sec.bullets.map((b, bIdx) => (
+                      <div key={bIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem' }}>
+                        <CheckCircle size={19} style={{ color: '#0091DA', flexShrink: 0, marginTop: '0.2rem' }} />
+                        <span style={{ color: '#0F172A', fontWeight: 600, fontSize: '0.96rem', lineHeight: 1.55 }}>{b}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {sec.highlightNote && (
+                  <div
+                    style={{
+                      marginTop: '1.15rem',
+                      padding: '1rem 1.25rem',
+                      background: '#FFF7ED',
+                      borderLeft: '4px solid #FF6B00',
+                      borderRadius: '0 0.65rem 0.65rem 0',
+                      fontSize: '0.95rem',
+                      color: '#1E293B',
+                      lineHeight: 1.65,
+                    }}
+                  >
+                    {sec.highlightNote}
+                  </div>
+                )}
+                {sec.figure && (
+                  <div style={{ marginTop: '1.5rem' }}>
+                    <SubpageFigure figure={sec.figure} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Retour d'intervention terrain spécifique */}
+          <div
+            style={{
+              marginTop: '2.75rem',
+              padding: '1.85rem',
+              background: 'linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%)',
+              borderRadius: '1rem',
+              border: '1px solid #BAE6FD',
+            }}
+          >
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: '#0F172A', color: 'white', padding: '0.28rem 0.75rem', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.75rem' }}>
+              <Wrench size={14} /> Retour de chantier — {pageData.fieldCase.context}
+            </div>
+            <h2 style={{ fontSize: '1.42rem', color: '#0F172A', marginBottom: '0.65rem' }}>
+              {pageData.fieldCase.title}
+            </h2>
+            <p style={{ margin: '0 0 1.25rem', fontSize: '0.98rem', color: '#1E293B', lineHeight: 1.75 }}>
+              {pageData.fieldCase.detail}
+            </p>
+            <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+              <Link href="/reservation-en-ligne" className="btn btn-primary" style={{ background: '#48BB78', border: 'none', fontWeight: 700 }}>
+                Accéder au catalogue de réservation en ligne →
+              </Link>
+              <Link href="/devis-installation-climatisation" className="btn" style={{ background: 'white', color: '#006BA6', border: '1px solid #BAE6FD', fontWeight: 700 }}>
+                Demander une étude gratuite à {pageData.cityName}
+              </Link>
+            </div>
+          </div>
+
+          {/* FAQ Spécialisée */}
+          <div style={{ marginTop: '2.85rem' }}>
+            <h2 style={{ fontSize: '1.65rem', color: '#0F172A', fontWeight: 800, marginBottom: '1.25rem' }}>
+              Questions techniques — {isEntretien ? 'Maintenance & Décret 2020-912' : 'Gainable & Zoning'} à {pageData.cityName}
+            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {pageData.faq.map((item, idx) => (
+                <div key={idx} style={{ padding: '1.4rem 1.55rem', background: '#F8FAFC', borderRadius: '0.8rem', border: '1px solid #E2E8F0' }}>
+                  <h3 style={{ fontSize: '1.06rem', color: '#006BA6', fontWeight: 700, marginBottom: '0.5rem' }}>{item.q}</h3>
+                  <p style={{ fontSize: '0.97rem', color: '#334155', lineHeight: 1.72, margin: 0 }}>{item.a}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Maillage Cocon Local */}
+          <div style={{ marginTop: '2.75rem', padding: '1.65rem', background: '#F8FAFC', borderRadius: '0.85rem', border: '1px solid #E2E8F0' }}>
+            <h3 style={{ fontSize: '1.1rem', color: '#0F172A', fontWeight: 700, marginBottom: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <BookOpen size={18} style={{ color: '#0091DA' }} />
+              Compléter votre lecture sur {pageData.cityName}
+            </h3>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', fontSize: '0.9rem' }}>
+              <Link href={`/${ville}`} style={{ padding: '0.5rem 0.95rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: 700 }}>
+                ← Page principale {pageData.cityName} ({pageData.zip})
+              </Link>
+              <Link href={`/${ville}/${siblingService}`} style={{ padding: '0.5rem 0.95rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0077B6', textDecoration: 'none', fontWeight: 600 }}>
+                {siblingLabel}
+              </Link>
+              {pageData.relatedGuides.map((g) => (
+                <Link key={g.slug} href={`/blog/${g.slug}`} style={{ padding: '0.5rem 0.95rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '999px', color: '#0F172A', textDecoration: 'none', fontWeight: 600 }}>
+                  {g.title}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
 }

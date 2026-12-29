@@ -1,26 +1,78 @@
+// ────────────────────────────────────────────────────────────────────────────
+// Les 27 communes SEO actives Air G Énergie (100 % contenu unique sur mesure)
+// ────────────────────────────────────────────────────────────────────────────
 export const CITIES_SLUGS = [
-  // Cœur de cible absolu (Rayon Miramas 40-50km)
-  "miramas", "salon-de-provence", "istres", "entressen", "grans", "cornillon-confoux", 
-  "martigues", "port-de-bouc", "fos-sur-mer", "chateauneuf-les-martigues", "saint-chamas", 
-  "pelissanne", "lancon-provence", "la-fare-les-oliviers", "rognac", "vitrolles", "marignane",
+  // Secteur Miramas & Étang Ouest (7)
+  "miramas",
+  "miramas-le-vieux",
+  "grans",
+  "cornillon-confoux",
+  "istres",
+  "entressen",
+  "saint-chamas",
 
-  // Autres villes des Bouches-du-Rhône
-  "marseille", "aix-en-provence", "arles", "aubagne", "la-ciotat", "les-pennes-mirabeau", 
-  "allauch", "gardanne", "chateaurenard", "tarascon", "bouc-bel-air", "berre-l-etang", 
-  "saint-martin-de-crau", "auriol", "plan-de-cuques", "septemes-les-vallons", "trets", 
-  "cassis", "roquefort-la-bedoule", "carnoux-en-provence", "gemenos", "venelles", 
-  "saint-remy-de-provence", "lambesc", "cabries", "velaux", "sausset-les-pins", "eyguieres", 
-  "mallemort", "senas", "carry-le-rouet", "port-saint-louis-du-rhone", "eguilles", 
-  "la-destrousse", "la-bouilladisse", "roquevaire", "peypin", "greasque", "meyreuil", 
-  "fuveau", "rousset", "peynier", "chateauneuf-le-rouge", "meyrargues", "peyrolles-en-provence", 
-  "jouques", "saint-paul-les-durance", "le-puy-sainte-reparade", "saint-esteve-janson", 
-  "la-roque-d-antheron", "charleval", "alleins", "lamanon", "aurons", "vernegues", 
-  "la-barben", "coudoux", "ventabren", "saint-cannat", "ceyreste", "cuges-les-pins", 
-  "belcodene", "cadolive", "saint-savournin", "mimet", "simiane-collongue", "barbenthane", 
-  "boulbon", "cabannes", "eyragues", "graveson", "maillane", "mouries", "noves", "orgon", 
-  "plan-d-orgon", "fontvieille", "les-baux-de-provence", "maussane-les-alpilles", 
-  "le-paradou", "eygalieres", "molleges", "saint-andiol", "verquieres", "saint-etienne-du-gres", 
-  "mas-blanc-des-alpilles", "saint-pierre-de-mezoargues", "ensues-la-redonne", "le-rove"
+  // Bassin Salonnais & Plaine de la Crau (6)
+  "salon-de-provence",
+  "pelissanne",
+  "lancon-provence",
+  "lambesc",
+  "la-fare-les-oliviers",
+  "saint-martin-de-crau",
+
+  // Alpilles & Val de Durance (7)
+  "eyguieres",
+  "senas",
+  "mallemort",
+  "mouries",
+  "maussane-les-alpilles",
+  "eygalieres",
+  "saint-remy-de-provence",
+
+  // Pays d'Aix & Vallée de l'Arc (7)
+  "coudoux",
+  "velaux",
+  "ventabren",
+  "eguilles",
+  "puyricard",
+  "aix-en-provence",
+  "cabries",
+];
+
+// Les 10 pôles urbains majeurs disposant également de pages dédiées /[ville]/gainable et /[ville]/entretien
+export const MAJOR_CITY_POLES_10 = [
+  "miramas",
+  "salon-de-provence",
+  "istres",
+  "aix-en-provence",
+  "puyricard",
+  "pelissanne",
+  "lancon-provence",
+  "saint-chamas",
+  "saint-martin-de-crau",
+  "lambesc",
+];
+
+// Anciennes communes retirées de l'indexation (renvoient HTTP 410 Gone sans redirection)
+export const REMOVED_LEGACY_CITIES = [
+  "martigues", "port-de-bouc", "fos-sur-mer", "chateauneuf-les-martigues",
+  "rognac", "vitrolles", "marignane", "marseille", "arles", "aubagne",
+  "la-ciotat", "les-pennes-mirabeau", "allauch", "gardanne", "chateaurenard",
+  "tarascon", "bouc-bel-air", "berre-l-etang", "auriol", "plan-de-cuques",
+  "septemes-les-vallons", "trets", "cassis", "roquefort-la-bedoule",
+  "carnoux-en-provence", "gemenos", "venelles", "sausset-les-pins",
+  "carry-le-rouet", "port-saint-louis-du-rhone", "la-destrousse",
+  "la-bouilladisse", "roquevaire", "peypin", "greasque", "meyreuil",
+  "fuveau", "rousset", "peynier", "chateauneuf-le-rouge", "meyrargues",
+  "peyrolles-en-provence", "jouques", "saint-paul-les-durance",
+  "le-puy-sainte-reparade", "saint-esteve-janson", "la-roque-d-antheron",
+  "charleval", "alleins", "lamanon", "aurons", "vernegues", "la-barben",
+  "saint-cannat", "ceyreste", "cuges-les-pins", "belcodene", "cadolive",
+  "saint-savournin", "mimet", "simiane-collongue", "barbenthane", "barbentane",
+  "boulbon", "cabannes", "eyragues", "graveson", "maillane", "noves", "orgon",
+  "plan-d-orgon", "fontvieille", "les-baux-de-provence", "le-paradou",
+  "molleges", "saint-andiol", "verquieres", "saint-etienne-du-gres",
+  "mas-blanc-des-alpilles", "saint-pierre-de-mezoargues", "ensues-la-redonne",
+  "le-rove", "gignac-la-nerthe", "la-grande-motte",
 ];
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -118,11 +170,8 @@ export const BOOKING_CITIES_100KM = [
 ];
 
 export const SERVICES_SLUGS = [
-  "climatisation",
-  "pompe-a-chaleur",
   "gainable",
   "entretien",
-  "drv-cta"
 ];
 
 // ────────────────────────────────────────────────────────────────────────────

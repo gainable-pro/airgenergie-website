@@ -41,8 +41,8 @@ export default function Footer() {
                         <li><Link href="/pompe-a-chaleur">Pompes à Chaleur</Link></li>
                         <li><Link href="/entretien">Entretien & SAV</Link></li>
                         <li><Link href="/reservation-en-ligne" style={{ color: '#38BDF8', fontWeight: 600 }}>Réservation en Ligne</Link></li>
-                        <li><Link href="/drv-cta">Solutions Tertiaires</Link></li>
-                        <li><Link href="/blog">Blog</Link></li>
+                        <li><Link href="/reservation-en-ligne/vrv">Entretien VRV / DRV Tertiaire (-20%)</Link></li>
+                        <li><Link href="/blog">Guides &amp; Conseils d&apos;Artisan</Link></li>
                         <li><Link href="/contact">Contact</Link></li>
                     </ul>
                 </div>
@@ -52,10 +52,11 @@ export default function Footer() {
                     <h3 className={styles.colTitle}>Zones d&apos;Intervention</h3>
                     <ul className={styles.linkList}>
                         <li><Link href="/miramas">Climatisation Miramas</Link></li>
+                        <li><Link href="/salon-de-provence">Climatisation Salon-de-Provence</Link></li>
                         <li><Link href="/istres">Climatisation Istres</Link></li>
-                        <li><Link href="/salon-de-provence">Climatisation Salon</Link></li>
-                        <li><Link href="/saint-chamas">Climatisation St-Chamas</Link></li>
-                        <li><Link href="/zones-intervention">Voir toutes les villes</Link></li>
+                        <li><Link href="/pelissanne">Climatisation Pélissanne</Link></li>
+                        <li><Link href="/aix-en-provence">Climatisation Aix-en-Provence</Link></li>
+                        <li><Link href="/zones-intervention">Nos 27 communes (13)</Link></li>
                     </ul>
                 </div>
 

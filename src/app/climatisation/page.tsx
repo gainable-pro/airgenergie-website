@@ -114,7 +114,7 @@ export default function ClimatisationPage() {
                                 </li>
                                 <li style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'flex-start' }}>
                                     <span style={{ marginRight: '0.75rem', fontSize: '1.2rem' }}>✓</span>
-                                    <span><strong>Éligible aux aides</strong> : MaPrimeRénov&apos;, CEE, TVA réduite 10%</span>
+                                    <span><strong>Adaptation aux canicules provençales</strong> : Fraîcheur stable même lors des nuits tropicales à plus de 25°C</span>
                                 </li>
                                 <li style={{ display: 'flex', alignItems: 'flex-start' }}>
                                     <span style={{ marginRight: '0.75rem', fontSize: '1.2rem' }}>✓</span>
@@ -318,7 +318,7 @@ export default function ClimatisationPage() {
                         <div className={styles.faqCard}>
                             <h3 style={{ color: 'var(--primary-blue)', marginBottom: '0.75rem' }}>Combien coûte une climatisation réversible ?</h3>
                             <p style={{ color: 'var(--text-gray)', lineHeight: '1.7', marginBottom: 0 }}>
-                                Le prix varie selon le type d&apos;installation : <strong>2 500€ à 4 500€ TTC</strong> pour un split mural simple, <strong>6 000€ à 12 000€ TTC</strong> pour un multi-split 3-4 pièces, et <strong>10 000€ à 18 000€ TTC</strong> pour une climatisation gainable complète. Ces tarifs incluent le matériel, la pose et la mise en service. Déduisez ensuite les aides financières (jusqu&apos;à 2 000€ avec MaPrimeRénov&apos; et CEE).
+                                Le prix varie selon la configuration réelle du bâti : <strong>2 500€ à 4 500€ TTC</strong> pour un split mural simple, <strong>6 000€ à 12 000€ TTC</strong> pour un multi-split 3-4 pièces, et <strong>10 000€ à 20 000€ TTC</strong> pour une climatisation gainable complète avec régulation multizone Airzone. Ces ordres de grandeur incluent le matériel, le dimensionnement, la pose frigorifique dans les règles de l&apos;art et la mise en service contrôlée.
                             </p>
                         </div>
 
@@ -332,14 +332,14 @@ export default function ClimatisationPage() {
                         <div className={styles.faqCard}>
                             <h3 style={{ color: 'var(--primary-blue)', marginBottom: '0.75rem' }}>L&apos;entretien de la climatisation est-il obligatoire ?</h3>
                             <p style={{ color: 'var(--text-gray)', lineHeight: '1.7', marginBottom: 0 }}>
-                                Oui. Conformément au <strong>décret n° 2020-912</strong>, l&apos;entretien périodique est obligatoire au moins tous les 2 ans pour les climatisations réversibles de 4 kW à 70 kW (et recommandé chaque année en Provence). Chez Air G Énergie, le forfait <Link href="/reservation-en-ligne/preventive" style={{ color: 'var(--primary-blue)', textDecoration: 'underline', fontWeight: '600' }}>entretien mono-split démarre à 156 € TTC</Link> (ou <Link href="/reservation-en-ligne/curative" style={{ color: 'var(--primary-blue)', textDecoration: 'underline', fontWeight: '600' }}>192 € TTC en curatif vapeur 100°C</Link>), attestation Cerfa incluse. <Link href="/reservation-en-ligne" style={{ color: 'var(--primary-blue)', textDecoration: 'underline', fontWeight: '700' }}>Réservez votre créneau sous 48h en ligne →</Link>
+                                Oui. Conformément au <strong>décret n° 2020-912</strong>, l&apos;entretien périodique est obligatoire au moins tous les 2 ans pour les climatisations réversibles de 4 kW à 70 kW (et recommandé chaque année en Provence, car nettoyer les filtres ne suffit pas à décrasser la turbine et l&apos;échangeur). Chez Air G Énergie, le forfait <Link href="/reservation-en-ligne/entretien-climatisation-preventive" style={{ color: 'var(--primary-blue)', textDecoration: 'underline', fontWeight: '600' }}>entretien mono-split démarre à 156 € TTC</Link> (ou <Link href="/reservation-en-ligne/curative" style={{ color: 'var(--primary-blue)', textDecoration: 'underline', fontWeight: '600' }}>192 € TTC en curatif vapeur 100°C</Link>), attestation Cerfa incluse. <Link href="/reservation-en-ligne" style={{ color: 'var(--primary-blue)', textDecoration: 'underline', fontWeight: '700' }}>Réservez votre créneau sous 48h en ligne →</Link>
                             </p>
                         </div>
 
                         <div className={styles.faqCard}>
-                            <h3 style={{ color: 'var(--primary-blue)', marginBottom: '0.75rem' }}>Quelles aides financières pour installer une climatisation ?</h3>
+                            <h3 style={{ color: 'var(--primary-blue)', marginBottom: '0.75rem' }}>Pourquoi ma maison bien isolée reste-t-elle chaude le soir en été ?</h3>
                             <p style={{ color: 'var(--text-gray)', lineHeight: '1.7', marginBottom: 0 }}>
-                                Les climatisations réversibles (pompes à chaleur air-air) sont éligibles aux <strong>Certificats d&apos;Économie d&apos;Énergie (CEE)</strong>, qui peuvent atteindre 500€ à 800€ selon vos revenus. Si vous remplacez un chauffage électrique ou fioul, vous pouvez aussi bénéficier de <strong>MaPrimeRénov&apos;</strong> (jusqu&apos;à 2 000€ pour les ménages modestes). Enfin, la <strong>TVA réduite à 10%</strong> s&apos;applique automatiquement pour les logements de plus de 2 ans. Nous vous accompagnons gratuitement dans vos démarches.
+                                L&apos;isolation thermique (y compris RT 2012 et RE 2020) ralentit les échanges de chaleur dans les deux sens : lors des canicules prolongées en Provence, la chaleur accumulée par les vitrages et les murs ressort en soirée par <strong>déphasage et inertie thermique</strong>. Associée à des protections solaires extérieures, une climatisation Inverter A+++ bien dimensionnée maintient 24 à 25°C stables pour bien dormir sans surconsommer. <Link href="/blog/maison-isolee-chaude-soir-inertie-thermique-canicule-provence" style={{ color: 'var(--primary-blue)', textDecoration: 'underline', fontWeight: '600' }}>Lire notre dossier complet →</Link>
                             </p>
                         </div>
 

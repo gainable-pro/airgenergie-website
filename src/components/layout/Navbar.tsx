@@ -32,6 +32,7 @@ export default function Navbar() {
                     <Link href="/gainable">Gainable</Link>
                     <Link href="/pompe-a-chaleur">Pompe à Chaleur</Link>
                     <Link href="/entretien">Entretien</Link>
+                    <Link href="/blog">Guides &amp; Conseils</Link>
                     <Link href="/contact">Contact</Link>
                 </div>
 

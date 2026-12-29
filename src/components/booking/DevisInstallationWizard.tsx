@@ -1109,7 +1109,7 @@ export default function DevisInstallationWizard() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', fontSize: '0.81rem', color: '#334155' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800, color: '#0F172A', flexWrap: 'wrap' }}>
                   <Star size={16} fill="#F59E0B" color="#F59E0B" />
-                  <span>5,0/5 (plus de 200 avis Google vérifiés) • Déplacement &amp; Devis 100 % Gratuits</span>
+                  <span>5,0/5 (plus de 215 avis Google vérifiés) • Déplacement &amp; Devis 100 % Gratuits</span>
                   <a
                     href="https://share.google/sLKMxADrGA36sYOhR"
                     target="_blank"
@@ -1200,7 +1200,7 @@ export default function DevisInstallationWizard() {
                   data-track="click-google-reviews"
                   style={{ color: '#006BA6', fontWeight: 800, textDecoration: 'underline' }}
                 >
-                  ⭐ Voir nos plus de 200 avis Google (5,0/5) ↗
+                  ⭐ Voir nos plus de 215 avis Google (5,0/5) ↗
                 </a>
               </span>
             </div>

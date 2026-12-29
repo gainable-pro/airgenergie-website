@@ -237,9 +237,9 @@ export default function HeatPumpPage() {
                 imageSrc="/images/pac-air-eau.png"
                 imageAlt="Pompe à chaleur air-eau installation complète"
                 features={[
-                    "Conservez vos radiateurs actuels",
-                    "Eau chaude sanitaire incluse (selon modèles)",
-                    "Éligible aux aides MaPrimeRénov (sous conditions)"
+                    "Conservez vos radiateurs ou votre plancher chauffant existant",
+                    "Possibilité de coupler plancher chauffant au RDC et gainable à l'étage",
+                    "Entretien annuel réglementaire Décret 2020-912 à 270 € TTC (Cerfa inclus)"
                 ]}
             />
 
@@ -271,65 +271,37 @@ export default function HeatPumpPage() {
                 </div>
             </section>
 
-            {/* Financial Aid Section */}
+            {/* Engineering & Hybrid Villa Section (replaces RGE/MaPrimeRénov section) */}
             <section className="section-padding" style={{ background: 'white' }}>
                 <div className="container">
-                    <h2 className="text-center" style={{ marginBottom: '2.5rem' }}>Aides financières pour installer une pompe à chaleur</h2>
+                    <h2 className="text-center" style={{ marginBottom: '2.5rem' }}>Étude thermique &amp; solutions hybrides pour villas en Provence</h2>
 
                     <div style={{ maxWidth: '940px', margin: '0 auto' }}>
                         <p style={{ fontSize: '1.05rem', lineHeight: '1.8', marginBottom: '2rem', color: 'var(--text-gray)', textAlign: 'center' }}>
-                            L&apos;État encourage fortement l&apos;installation de pompes à chaleur pour remplacer les systèmes de chauffage polluants. Plusieurs aides cumulables peuvent réduire significativement votre investissement.
+                            En tant que frigoristes et plombiers-chauffagistes à Miramas (+215 avis 5★, Expert Vérifié Gainable.fr), nous dimensionnons votre installation selon les déperditions hivernales réelles, les apports solaires d&apos;été et vos émetteurs existants — avec des devis directs et transparents, sans intermédiaire.
                         </p>
 
                         <div className={styles.photoGrid3} style={{ marginBottom: '2rem' }}>
                             <div className={styles.infoCard}>
-                                <h3 style={{ color: 'var(--primary-blue)', marginBottom: '1rem' }}>🏠 MaPrimeRénov&apos;</h3>
-                                <p style={{ color: 'var(--text-gray)', marginBottom: '1rem' }}>
-                                    Aide de l&apos;État pour remplacer un chauffage fossile (fioul, gaz) par une PAC.
+                                <h3 style={{ color: 'var(--primary-blue)', marginBottom: '1rem' }}>🏡 Couplage Plancher + Gainable</h3>
+                                <p style={{ color: 'var(--text-gray)', marginBottom: 0 }}>
+                                    En villa à deux niveaux, conservez la douceur de votre plancher chauffant hydraulique au rez-de-chaussée et installez un gainable Airzone à l&apos;étage pour rafraîchir et chauffer les chambres au degré près.
                                 </p>
-                                <ul style={{ color: 'var(--text-gray)', fontSize: '0.95rem', lineHeight: '1.6', paddingLeft: '1.15rem', margin: 0 }}>
-                                    <li><strong>Ménages modestes :</strong> jusqu&apos;à 4 000€</li>
-                                    <li><strong>Ménages intermédiaires :</strong> jusqu&apos;à 3 000€</li>
-                                    <li><strong>Ménages aisés :</strong> jusqu&apos;à 2 000€</li>
-                                </ul>
                             </div>
 
                             <div className={styles.infoCard}>
-                                <h3 style={{ color: 'var(--primary-blue)', marginBottom: '1rem' }}>⚡ CEE (Certificats d&apos;Économie d&apos;Énergie)</h3>
-                                <p style={{ color: 'var(--text-gray)', marginBottom: '1rem' }}>
-                                    Prime versée par les fournisseurs d&apos;énergie (EDF, Engie, etc.).
+                                <h3 style={{ color: 'var(--primary-blue)', marginBottom: '1rem' }}>📐 Loi d&apos;eau &amp; Émetteurs</h3>
+                                <p style={{ color: 'var(--text-gray)', marginBottom: 0 }}>
+                                    Plancher chauffant basse température (30-35°C), radiateurs ou gainable hydraulique sur batterie eau chaude/glacée : nous réglons précisément la courbe de chauffe, le débit et le dégivrage.
                                 </p>
-                                <ul style={{ color: 'var(--text-gray)', fontSize: '0.95rem', lineHeight: '1.6', paddingLeft: '1.15rem', margin: 0 }}>
-                                    <li><strong>PAC air-air :</strong> 500€ à 800€</li>
-                                    <li><strong>PAC air-eau :</strong> 2 500€ à 4 000€</li>
-                                    <li>Montant selon revenus et zone géographique</li>
-                                </ul>
                             </div>
 
                             <div className={styles.infoCard}>
-                                <h3 style={{ color: 'var(--primary-blue)', marginBottom: '1rem' }}>💰 TVA Réduite 10%</h3>
-                                <p style={{ color: 'var(--text-gray)', marginBottom: '1rem' }}>
-                                    Automatique pour les logements de plus de 2 ans.
+                                <h3 style={{ color: 'var(--primary-blue)', marginBottom: '1rem' }}>🛡️ Suivi &amp; Entretien Cerfa</h3>
+                                <p style={{ color: 'var(--text-gray)', marginBottom: 0 }}>
+                                    Contrôle hydraulique, prévention des boues, vase d&apos;expansion, étanchéité frigorifique électronique et attestation Cerfa (Décret n° 2020-912) dès <strong>270 € TTC</strong> réservable en ligne.
                                 </p>
-                                <ul style={{ color: 'var(--text-gray)', fontSize: '0.95rem', lineHeight: '1.6', paddingLeft: '1.15rem', margin: 0 }}>
-                                    <li>TVA à 10% au lieu de 20%</li>
-                                    <li>Économie : environ 600€ sur une PAC à 6 000€</li>
-                                    <li>Aucune démarche particulière</li>
-                                </ul>
                             </div>
-                        </div>
-
-                        <div style={{ background: 'rgba(0, 145, 218, 0.08)', border: '1px solid rgba(0, 145, 218, 0.2)', padding: '2rem', borderRadius: '1rem', textAlign: 'center' }}>
-                            <h3 style={{ color: 'var(--primary-blue)', marginBottom: '1rem' }}>🎯 Exemple concret</h3>
-                            <p style={{ color: 'var(--text-dark)', fontSize: '1.05rem', lineHeight: '1.7' }}>
-                                <strong>PAC air-air multi-split (4 pièces) :</strong> 8 000€ TTC<br />
-                                - CEE : -800€<br />
-                                - TVA réduite : -600€<br />
-                                = <strong style={{ color: 'var(--primary-blue)', fontSize: '1.3rem' }}>6 600€ reste à charge</strong>
-                            </p>
-                            <p style={{ color: 'var(--text-gray)', fontSize: '0.95rem', marginTop: '1rem', marginBottom: 0 }}>
-                                💡 Nous vous accompagnons gratuitement dans toutes vos démarches administratives.
-                            </p>
                         </div>
                     </div>
                 </div>
@@ -351,14 +323,14 @@ export default function HeatPumpPage() {
                         <div className={styles.faqCard}>
                             <h3 style={{ color: 'var(--primary-blue)', marginBottom: '0.75rem' }}>Quelle est la différence entre PAC air-air et air-eau ?</h3>
                             <p style={{ color: 'var(--text-gray)', lineHeight: '1.7', marginBottom: 0 }}>
-                                La <strong>PAC air-air</strong> (climatisation réversible) souffle directement de l&apos;air chaud ou froid via des unités murales. Installation rapide, idéale pour remplacer des radiateurs électriques. La <strong>PAC air-eau</strong> chauffe l&apos;eau de votre circuit de chauffage central (radiateurs, plancher chauffant). Elle remplace une chaudière fioul ou gaz. Plus coûteuse à l&apos;installation, mais éligible à plus d&apos;aides (MaPrimeRénov&apos; jusqu&apos;à 4 000€).
+                                La <strong>PAC air-air</strong> (climatisation réversible ou gainable) traite directement l&apos;air intérieur : elle chauffe l&apos;hiver et rafraîchit efficacement lors des canicules estivales. La <strong>PAC air-eau</strong> chauffe l&apos;eau de votre circuit central (plancher chauffant, radiateurs ou gainable hydraulique) en remplacement d&apos;une chaudière fioul ou gaz, avec production possible d&apos;eau chaude sanitaire.
                             </p>
                         </div>
 
                         <div className={styles.faqCard}>
                             <h3 style={{ color: 'var(--primary-blue)', marginBottom: '0.75rem' }}>Combien coûte une pompe à chaleur ?</h3>
                             <p style={{ color: 'var(--text-gray)', lineHeight: '1.7', marginBottom: 0 }}>
-                                <strong>PAC air-air :</strong> 2 500€ à 4 500€ pour un split simple, 6 000€ à 12 000€ pour un multi-split 3-4 pièces. <strong>PAC air-eau :</strong> 10 000€ à 16 000€ selon la puissance et le type de radiateurs. Ces tarifs incluent le matériel, la pose et la mise en service. Déduisez ensuite les aides : CEE (500€ à 4 000€), MaPrimeRénov&apos; (jusqu&apos;à 4 000€ pour PAC air-eau), et TVA réduite 10%.
+                                <strong>PAC air-air :</strong> 2 500€ à 4 500€ TTC pour un monosplit, 6 000€ à 12 000€ TTC pour un multisplit, et 10 000€ à 20 000€ TTC pour un gainable multizone complet. <strong>PAC air-eau :</strong> 10 000€ à 16 000€ TTC selon la puissance, la régulation hydraulique et la production d&apos;eau chaude sanitaire. Nos devis directs sont détaillés après visite technique gratuite sur place.
                             </p>
                         </div>
 

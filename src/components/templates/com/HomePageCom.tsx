@@ -383,7 +383,7 @@ export default function HomePageCom() {
               <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🛠️</div>
               <h3 style={{ color: 'var(--primary-blue)', marginBottom: '1rem' }}>Accompagnement Aides Financières</h3>
               <p style={{ color: 'var(--text-gray)', lineHeight: '1.7' }}>
-                Nous vous guidons gratuitement dans vos démarches MaPrimeRénov&apos;, CEE et autres aides. Maximisez vos économies.
+                Nous réalisons une étude thermique complète sur place pour dimensionner votre installation au juste prix et maîtriser durablement votre consommation électrique.
               </p>
             </div>
           </div>

@@ -1,6 +1,11 @@
 import { supabase } from '@/lib/supabaseClient';
 import { Database } from '@/types/supabase';
-import { STATIC_BLOG_GUIDES } from '@/data/blog-guides';
+import {
+    STATIC_BLOG_GUIDES,
+    CAT_ENTRETIEN,
+    CAT_GAINABLE_TECH,
+    CAT_CLIMAT_AIR,
+} from '@/data/blog-guides';
 
 // Type definition for a Blog Post with its Category
 export type BlogPostWithCategory = Database['public']['Tables']['blog']['Row'] & {
@@ -8,15 +13,17 @@ export type BlogPostWithCategory = Database['public']['Tables']['blog']['Row'] &
 };
 
 /**
- * Merge Supabase posts with static GEO pillar guides (Supabase wins on matching slug).
+ * Merge Supabase posts with static craftsman pillar guides.
+ * Curated STATIC_BLOG_GUIDES take precedence on matching slugs to guarantee
+ * zero stale copy or RGE regression while keeping additional custom DB posts.
  */
 function mergePosts(dbPosts: BlogPostWithCategory[]): BlogPostWithCategory[] {
     const bySlug = new Map<string, BlogPostWithCategory>();
-    for (const guide of STATIC_BLOG_GUIDES) {
-        bySlug.set(guide.slug, guide);
-    }
     for (const post of dbPosts) {
         bySlug.set(post.slug, post);
+    }
+    for (const guide of STATIC_BLOG_GUIDES) {
+        bySlug.set(guide.slug, guide);
     }
     return Array.from(bySlug.values()).sort((a, b) => {
         const da = new Date(a.published_at || a.created_at).getTime();
@@ -26,7 +33,7 @@ function mergePosts(dbPosts: BlogPostWithCategory[]): BlogPostWithCategory[] {
 }
 
 /**
- * Fetch all published posts (Supabase + static GEO pillar guides), ordered by most recent.
+ * Fetch all published posts (Supabase + 11 static artisan pillar guides), ordered by most recent.
  * @param limit Optional limit
  */
 export async function getPublishedPosts(limit?: number) {
@@ -45,7 +52,7 @@ export async function getPublishedPosts(limit?: number) {
             .order('published_at', { ascending: false });
 
         if (!error && data) {
-            dbPosts = (data as any) as BlogPostWithCategory[];
+            dbPosts = (data as unknown) as BlogPostWithCategory[];
         }
     } catch {
         dbPosts = [];
@@ -85,7 +92,7 @@ export async function getPostsByCategory(categorySlug: string): Promise<{ catego
                 .order('published_at', { ascending: false });
 
             if (!error && posts) {
-                dbPosts = (posts as any) as BlogPostWithCategory[];
+                dbPosts = (posts as unknown) as BlogPostWithCategory[];
             }
         }
     } catch {
@@ -106,8 +113,8 @@ export async function getPostsByCategory(categorySlug: string): Promise<{ catego
     if (!category) return { category: null, posts: [] };
 
     const bySlug = new Map<string, BlogPostWithCategory>();
-    for (const g of staticMatches) bySlug.set(g.slug, g);
     for (const p of dbPosts) bySlug.set(p.slug, p);
+    for (const g of staticMatches) bySlug.set(g.slug, g);
 
     const merged = Array.from(bySlug.values()).sort((a, b) => {
         const da = new Date(a.published_at || a.created_at).getTime();
@@ -120,8 +127,14 @@ export async function getPostsByCategory(categorySlug: string): Promise<{ catego
 
 /**
  * Fetch a single published post by its slug.
+ * Static curated artisan guides take precedence on matching slugs.
  */
 export async function getPostBySlug(slug: string) {
+    const staticGuide = STATIC_BLOG_GUIDES.find((g) => g.slug === slug);
+    if (staticGuide) {
+        return staticGuide;
+    }
+
     try {
         const { data, error } = await supabase
             .from('blog')
@@ -137,29 +150,38 @@ export async function getPostBySlug(slug: string) {
             .single();
 
         if (!error && data) {
-            return (data as any) as BlogPostWithCategory;
+            return (data as unknown) as BlogPostWithCategory;
         }
     } catch {
-        // Fallback to static GEO guide
+        // Not found in DB
     }
 
-    return STATIC_BLOG_GUIDES.find((g) => g.slug === slug) || null;
+    return null;
 }
 
 /**
- * Fetch all categories with their post counts (optional)
- * For now, just all categories.
+ * Fetch all categories (static core categories + DB categories)
  */
 export async function getCategories() {
-    const { data, error } = await supabase
-        .from('blog_categories')
-        .select('*')
-        .order('name');
+    const staticCats = [CAT_GAINABLE_TECH, CAT_ENTRETIEN, CAT_CLIMAT_AIR];
+    try {
+        const { data, error } = await supabase
+            .from('blog_categories')
+            .select('*')
+            .order('name');
 
-    if (error) {
-        console.error('Error fetching categories:', error);
-        return [];
+        if (!error && data) {
+            const bySlug = new Map<string, { id: string; name: string; slug: string }>();
+            for (const c of data as Array<{ id: string; name: string; slug: string }>) {
+                bySlug.set(c.slug, c);
+            }
+            for (const sc of staticCats) {
+                if (!bySlug.has(sc.slug)) bySlug.set(sc.slug, sc);
+            }
+            return Array.from(bySlug.values());
+        }
+    } catch {
+        // Fallback to static categories
     }
-
-    return data;
+    return staticCats;
 }

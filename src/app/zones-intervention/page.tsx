@@ -1,144 +1,121 @@
 import { getAllCitySlugs, getCityData } from '@/data/cities';
+import type { CityContent } from '@/data/cities';
 import Link from 'next/link';
-import { MapPin, Phone } from 'lucide-react';
+import { MapPin, Phone, Calendar } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getSeoAlternates } from '@/lib/seo-url';
+import GainableVerifiedBadge from '@/components/ui/GainableVerifiedBadge';
 
 export async function generateMetadata(): Promise<Metadata> {
-    const alternates = await getSeoAlternates('/zones-intervention');
-    return {
-        title: "Zones d'Intervention - Climatisation Bouches-du-Rhône | Air G Énergie",
-        description: "Air G Énergie intervient dans tout le département des Bouches-du-Rhône : Miramas, Istres, Salon-de-Provence, Saint-Chamas, Marseille et plus de 30 communes.",
-        alternates,
-    };
+  const alternates = await getSeoAlternates('/zones-intervention');
+  return {
+    title: "Zones d'Intervention Climatisation & Gainable (13) | Air G Énergie",
+    description: "Nos 27 communes d'intervention autour de Miramas, Salon-de-Provence, Istres, les Alpilles et Aix-en-Provence : pose gainable Airzone & entretien dès 156€ TTC.",
+    alternates,
+  };
 }
 
+const SECTORS: CityContent['sectorLabel'][] = [
+  'Miramas & Étang Ouest',
+  'Bassin Salonnais & Crau',
+  'Alpilles & Val de Durance',
+  "Pays d'Aix & Vallée de l'Arc",
+];
+
 export default function ZonesInterventionPage() {
-    // Get all cities dynamically
-    const slugs = getAllCitySlugs();
-    const allCities = slugs.map(slug => getCityData(slug)!).sort((a, b) => a.name.localeCompare(b.name));
+  const slugs = getAllCitySlugs();
+  const allCities = slugs
+    .map((slug) => getCityData(slug))
+    .filter((c): c is CityContent => Boolean(c));
 
-    // Highlight Main Cities (Tier 1 + HeadQuarters)
-    const highlightSlugs = ['miramas', 'istres', 'salon-de-provence', 'martigues', 'marseille', 'aix-en-provence'];
-    const mainCities = allCities.filter(c => highlightSlugs.includes(c.slug));
-
-    // Other cities
-    const otherCities = allCities.filter(c => !highlightSlugs.includes(c.slug));
-
-    return (
-        <div>
-            {/* Hero */}
-            <section style={{ background: 'linear-gradient(135deg, #0091DA 0%, #006BA6 100%)', color: 'white', padding: '4rem 0', textAlign: 'center' }}>
-                <div className="container">
-                    <h1 style={{ color: 'white', fontSize: 'clamp(2rem, 4.5vw, 3rem)', marginBottom: '1rem' }}>
-                        Zones d&apos;Intervention Climatisation &amp; PAC — Bouches-du-Rhône (13)
-                    </h1>
-                    <p style={{ fontSize: '1.2rem', maxWidth: '760px', margin: '0 auto', opacity: 0.95 }}>
-                        Basé à Miramas (13140), Air G Énergie intervient dans plus de 100 communes des Bouches-du-Rhône pour l&apos;installation, l&apos;entretien dès 156 € TTC et le dépannage.
-                    </p>
-                </div>
-            </section>
-
-            {/* Main Cities */}
-            <section className="section-padding" style={{ background: 'white' }}>
-                <div className="container">
-                    <h2 style={{ textAlign: 'center', fontSize: '2.5rem', marginBottom: '3rem', color: 'var(--text-dark)' }}>
-                        Villes Principales
-                    </h2>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
-                        {mainCities.map((city) => (
-                            <Link
-                                key={city.slug}
-                                href={`/${city.slug}`}
-                                style={{
-                                    textDecoration: 'none',
-                                    background: 'white',
-                                    padding: '2rem',
-                                    borderRadius: '1rem',
-                                    border: '2px solid var(--border-color)',
-                                    transition: 'all 0.3s ease',
-                                    display: 'block'
-                                }}
-                                className="city-card"
-                            >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--primary-blue)' }}>
-                                    <MapPin size={24} />
-                                    <h3 style={{ fontSize: '1.5rem', margin: 0, color: 'var(--text-dark)' }}>{city.name}</h3>
-                                </div>
-                                <p style={{ color: 'var(--text-gray)', margin: 0 }}>
-                                    {city.intro.substring(0, 120)}...
-                                </p>
-                                <div style={{ marginTop: '1rem', color: 'var(--primary-blue)', fontWeight: 'bold' }}>
-                                    En savoir plus →
-                                </div>
-                            </Link>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
-            {/* Other Cities */}
-            <section className="section-padding" style={{ background: 'var(--bg-light)' }}>
-                <div className="container">
-                    <h2 style={{ textAlign: 'center', fontSize: '2.5rem', marginBottom: '2rem', color: 'var(--text-dark)' }}>
-                        Toutes nos Communes Desservies ({allCities.length})
-                    </h2>
-                    <p style={{ textAlign: 'center', maxWidth: '700px', margin: '0 auto 3rem', color: 'var(--text-gray)' }}>
-                        Nous intervenons également dans toutes ces communes, avec la même réactivité et garantie de qualité.
-                    </p>
-
-                    <div style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: '1rem',
-                        justifyContent: 'center',
-                        maxWidth: '1000px',
-                        margin: '0 auto'
-                    }}>
-                        {otherCities.map((city) => (
-                            <Link
-                                key={city.slug}
-                                href={`/${city.slug}`}
-                                style={{
-                                    textDecoration: 'none',
-                                    background: 'white',
-                                    padding: '0.75rem 1.5rem',
-                                    borderRadius: '2rem',
-                                    border: '1px solid var(--border-color)',
-                                    color: 'var(--text-dark)',
-                                    fontSize: '1rem',
-                                    transition: 'all 0.2s',
-                                    boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-                                }}
-                            >
-                                {city.name}
-                            </Link>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
-            {/* CTA */}
-            <section className="section-padding" style={{ background: 'white', textAlign: 'center' }}>
-                <div className="container">
-                    <h2 style={{ fontSize: '2.5rem', marginBottom: '1rem', color: 'var(--text-dark)' }}>
-                        Votre Ville N'est Pas Listée ?
-                    </h2>
-                    <p style={{ fontSize: '1.2rem', marginBottom: '2rem', color: 'var(--text-gray)' }}>
-                        Contactez-nous ! Nous intervenons dans tout le département des Bouches-du-Rhône
-                    </p>
-                    <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-                        <a href="tel:0413414901" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <Phone size={20} />
-                            04 13 41 49 01
-                        </a>
-                        <Link href="/contact" className="btn btn-outline">
-                            Demander un Devis
-                        </Link>
-                    </div>
-                </div>
-            </section>
+  return (
+    <div>
+      {/* Hero */}
+      <section style={{ background: 'linear-gradient(135deg, #0F172A 0%, #006BA6 58%, #0091DA 100%)', color: 'white', padding: '4rem 0', textAlign: 'center' }}>
+        <div className="container" style={{ maxWidth: '860px' }}>
+          <h1 style={{ color: 'white', fontSize: 'clamp(2rem, 4.5vw, 3rem)', marginBottom: '1rem' }}>
+            Nos 27 Communes d&apos;Intervention — Climatisation, Gainable &amp; Entretien (13)
+          </h1>
+          <p style={{ fontSize: '1.15rem', maxWidth: '740px', margin: '0 auto 1.5rem', opacity: 0.95, lineHeight: 1.7 }}>
+            Implantée à Miramas (13140), l&apos;équipe de frigoristes Air G Énergie (+215 avis Google 5★) intervient sans sous-traitance sur l&apos;arc Miramas • Bassin Salonnais • Alpilles • Pays d&apos;Aix.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <GainableVerifiedBadge compact />
+          </div>
         </div>
-    );
+      </section>
+
+      {/* Groupement clair par bassin géographique (100 % liens 200 OK, zéro 404, zéro redirection) */}
+      <section className="section-padding" style={{ background: '#F8FAFC' }}>
+        <div className="container" style={{ maxWidth: '1120px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3rem' }}>
+            {SECTORS.map((sector) => {
+              const sectorCities = allCities.filter((c) => c.sectorLabel === sector);
+              return (
+                <div key={sector} style={{ background: 'white', padding: '2rem', borderRadius: '1.25rem', border: '1px solid #E2E8F0' }}>
+                  <h2 style={{ fontSize: '1.65rem', color: '#0F172A', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <MapPin size={22} style={{ color: '#0091DA' }} />
+                    {sector} ({sectorCities.length} communes)
+                  </h2>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.15rem' }}>
+                    {sectorCities.map((city) => (
+                      <Link
+                        key={city.slug}
+                        href={`/${city.slug}`}
+                        style={{
+                          textDecoration: 'none',
+                          background: '#F8FAFC',
+                          padding: '1.35rem',
+                          borderRadius: '0.9rem',
+                          border: '1px solid #E2E8F0',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.45rem' }}>
+                            <h3 style={{ fontSize: '1.18rem', margin: 0, color: '#0F172A' }}>{city.name}</h3>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0091DA' }}>{city.zip}</span>
+                          </div>
+                          <p style={{ fontSize: '0.85rem', color: '#64748B', margin: '0 0 0.75rem' }}>
+                            ⏱ {city.travelTime}
+                          </p>
+                        </div>
+                        <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#006BA6' }}>
+                          Voir le dossier {city.name} →
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="section-padding" style={{ background: 'white', textAlign: 'center', borderTop: '1px solid #E2E8F0' }}>
+        <div className="container" style={{ maxWidth: '720px' }}>
+          <h2 style={{ fontSize: '2rem', marginBottom: '0.85rem', color: '#0F172A' }}>
+            Votre projet se situe dans une commune voisine ?
+          </h2>
+          <p style={{ fontSize: '1.08rem', marginBottom: '1.75rem', color: '#475569', lineHeight: 1.7 }}>
+            Pour une étude thermique d&apos;installation ou un diagnostic officiel de panne, nous pouvons nous déplacer sur demande dans un rayon étendu autour de Miramas.
+          </p>
+          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link href="/reservation-en-ligne" className="btn btn-primary" style={{ background: '#48BB78', border: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Calendar size={18} />
+              Réserver un entretien en ligne
+            </Link>
+            <a href="tel:0413414901" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Phone size={18} />
+              04 13 41 49 01
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
 }

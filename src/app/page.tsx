@@ -8,11 +8,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: "Climatisation & PAC Bouches-du-Rhône (70 km) | Air G Énergie",
-    description: "Installation, entretien et dépannage climatisation réversible & pompe à chaleur sur plus de 70 km (Miramas, Salon, Aix, Marseille, Arles, Martigues, Istres). Devis gratuit.",
+    description: "Climatisation réversible, gainable Airzone & entretien dès 156€ TTC dans le 13 (Miramas, Salon, Aix, Istres, Pélissanne, Alpilles). +215 avis 5★.",
     alternates,
     openGraph: {
       title: "Climatisation & PAC Bouches-du-Rhône (70 km) | Air G Énergie",
-      description: "Installation, entretien et dépannage climatisation réversible & pompe à chaleur sur plus de 70 km (Miramas, Salon, Aix, Marseille, Arles, Martigues, Istres). Devis gratuit.",
+      description: "Climatisation réversible, gainable Airzone & entretien dès 156€ TTC dans le 13 (Miramas, Salon, Aix, Istres, Pélissanne, Alpilles). +215 avis 5★.",
       url: alternates.canonical,
       siteName: "AIR G Energie",
       images: [
@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: "summary_large_image",
       title: "Climatisation & PAC Bouches-du-Rhône (70 km) | Air G Énergie",
-      description: "Installation, entretien et dépannage climatisation réversible & pompe à chaleur sur plus de 70 km (Miramas, Salon, Aix, Marseille, Arles, Martigues, Istres). Devis gratuit.",
+      description: "Climatisation réversible, gainable Airzone & entretien dès 156€ TTC dans le 13 (Miramas, Salon, Aix, Istres, Pélissanne, Alpilles). +215 avis 5★.",
       images: ["/images/hero-technician-ac.png"],
     },
   };

@@ -412,7 +412,7 @@ export default function GainablePage() {
                         <div className={styles.faqCard}>
                             <h3 style={{ color: 'var(--primary-blue)', marginBottom: '0.75rem' }}>Combien coûte une climatisation gainable ?</h3>
                             <p style={{ color: 'var(--text-gray)', lineHeight: '1.7', marginBottom: 0 }}>
-                                Pour une maison de 120-150m² avec 4-5 pièces et zoning, comptez <strong>10 000€ à 18 000€ TTC</strong> installation comprise. Ce tarif inclut l&apos;unité intérieure gainable, le groupe extérieur, le réseau de gaines isolées, les grilles de diffusion design, le système de zoning, et la mise en service complète. Les aides financières (CEE, MaPrimeRénov&apos;) peuvent réduire ce coût de 1 500€ à 3 000€.
+                                Pour une maison ou villa de 100 à 150 m² avec 4 à 6 zones régulées (Airzone ou Koolnova), l&apos;investissement se situe généralement entre <strong>10 000 € et 20 000 € TTC</strong> selon la puissance, la marque (Daikin, Mitsubishi Electric, Heiwa, Panasonic, Atlantic), l&apos;accessibilité des combles ou faux-plafonds, le calcul de reprise d&apos;air et le choix des diffuseurs (double déflexion ou linéaires). En option, l&apos;écosystème <strong>Airzone AirQ Sensor &amp; AirQ Box</strong> permet également de surveiller et traiter la qualité d&apos;air intérieur (pollens, poussières) directement dans le plénum.
                             </p>
                         </div>
 
